@@ -16,9 +16,10 @@ export function playBeep(type, times = 1) {
       gain.connect(ctx.destination);
       osc.frequency.value = type === 'work' ? 880 : type === 'countdown' ? 660 : 440;
       gain.gain.setValueAtTime(0.3, at);
-      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+      const len = times > 1 ? 0.2 : 0.25;
+      gain.gain.exponentialRampToValueAtTime(0.001, at + len);
       osc.start(at);
-      osc.stop(at + 0.2);
+      osc.stop(at + len);
     }
   } catch {}
 }

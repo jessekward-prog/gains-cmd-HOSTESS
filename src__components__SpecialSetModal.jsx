@@ -3,6 +3,7 @@ import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { overlayVariants, modalVariants } from '../lib/variants';
 import useBackHandler from '../hooks/useBackHandler';
+import { WindowNav } from './Modal';
 import { PickerWheel } from './RestPickerModal';
 import { EXERCISE_LIST_ID } from './ExerciseNameOptions';
 
@@ -162,9 +163,8 @@ export default function SpecialSetModal({ open, onClose, exercise, allExercises,
             onClick={e => e.stopPropagation()}
             className="relative w-full max-w-sm bg-bg-1 border border-border-strong rounded-2xl overflow-hidden max-h-[88vh] flex flex-col"
           >
-            <div className="flex-shrink-0 flex items-center justify-between px-5 py-4 border-b border-border">
-              <span className="font-display font-semibold text-base text-text-primary">Special Set</span>
-              <button onClick={handleClose} className="text-text-tertiary text-xl leading-none">×</button>
+            <div className="flex-shrink-0 px-5 py-1.5 border-b border-border">
+              <WindowNav title="SPECIAL SET" onBack={() => (mode ? setMode(null) : handleClose())} onClose={handleClose} />
             </div>
 
             {/* Mode picker */}

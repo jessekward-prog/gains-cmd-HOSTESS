@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Button from './Button';
 import { overlayVariants, modalVariants } from '../lib/variants';
 import useBackHandler from '../hooks/useBackHandler';
+import { WindowNav } from './Modal';
 
 export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, onDismiss, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
   // Android back gesture dismisses (treats as Cancel — never auto-confirms).
@@ -29,8 +30,9 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
             animate="animate"
             exit="exit"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm bg-bg-1 border border-border-strong rounded-2xl p-6"
+            className="relative w-full max-w-sm bg-bg-1 border border-border-strong rounded-2xl p-6 pt-3"
           >
+            <div className="-mx-2"><WindowNav onClose={dismiss} /></div>
             <h3 className="font-display font-semibold text-lg text-text-primary mb-2">{title}</h3>
             <p className="text-sm text-text-secondary mb-6">{message}</p>
             <div className="flex gap-3">

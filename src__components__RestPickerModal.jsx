@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { overlayVariants, modalVariants } from '../lib/variants';
 import useBackHandler from '../hooks/useBackHandler';
-import NavIcon from './NavIcon';
+import { WindowNav } from './Modal';
 
 const ITEM_HEIGHT = 44;
 
@@ -131,8 +131,8 @@ export default function RestPickerModal({ open, onClose, minutes, seconds, onCon
             className="relative w-full max-w-sm bg-bg-1 border border-border-strong rounded-t-2xl sm:rounded-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <span className="font-display font-semibold text-lg text-text-primary inline-flex items-center gap-1.5"><NavIcon id="clock" size={18} />Rest Time</span>
+            <div className="flex items-center justify-between gap-2 px-5 py-2 border-b border-border">
+              <div className="flex-1 min-w-0"><WindowNav title="REST TIME" onClose={onClose} /></div>
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 onClick={handleConfirm}

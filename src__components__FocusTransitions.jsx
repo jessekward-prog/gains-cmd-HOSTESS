@@ -155,9 +155,12 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
   useEffect(() => () => { moodState.finish = null; }, []);
 
   const finish = useCallback(() => onDone(), [onDone]);
-  // Nothing closes the recap while the save is still in flight: a failure
-  // after it had gone would go unseen.
-  const saved = !!result || !!failed;
+  // Nothing closes the recap while the save is still in flight, so a failure
+  // can't land unseen; after 20 s it can be closed anyway (bad gym wifi), and a
+  // failure after that arrives as a toast.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { if (result || failed) return undefined; const t = setTimeout(() => setWaited(true), 20000); return () => clearTimeout(t); }, [result, failed]);
+  const saved = !!result || !!failed || waited;
   const toSummary = () => setPhase('summary');
 
   if (phase === 'loot' && !failed) {
@@ -298,7 +301,7 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
             <span className="text-text-secondary" style={{ font: `500 13px ${MONO}` }}>{x.best}</span>
           </div>
         ))}
-        <button onClick={finish} disabled={!saved} className="mt-6 w-full h-[58px] rounded-[20px] bg-accent font-extrabold text-[17px] disabled:opacity-60" style={{ color: 'var(--color-on-accent)', animation: 'fx-in .4s 1s both' }}>{saved ? 'Done' : 'Saving…'}</button>
+        <button onClick={finish} disabled={!saved} className="mt-6 w-full h-[58px] rounded-[20px] bg-accent font-extrabold text-[17px] disabled:opacity-60" style={{ color: 'var(--color-on-accent)', animation: 'fx-in .4s 1s both' }}>{result || failed ? 'Done' : saved ? 'Close · still saving' : 'Saving…'}</button>
       </div>
     </Window>
   );

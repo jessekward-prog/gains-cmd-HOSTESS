@@ -18,7 +18,7 @@ import { summarize, workoutLayout as readLayout, isCardio } from '../lib/focus';
 import { moodState } from '../lib/mood';
 
 import Button from '../components/Button';
-import Modal from '../components/Modal';
+import Modal, { WindowNav } from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import WorkoutComplete from '../components/WorkoutComplete';
 import NavIcon from '../components/NavIcon';
@@ -734,7 +734,7 @@ export default function WorkoutPage({ onNavigate, onRecap }) {
       else setCompleteResult(result);
     } catch (e) {
       if (isFocus) onRecap((r) => r && { ...r, failed: e.message });
-      else showToast('Error: ' + e.message, 'error');
+      showToast('Error: ' + e.message, 'error'); // also reaches you if the recap was already closed
       setCompleting(false);
     }
   }, [isFocus, isQuest, activeWorkout, workoutHistory, finishWorkout, cardioStats, showToast, onRecap, returnTo]);
@@ -996,7 +996,8 @@ export default function WorkoutPage({ onNavigate, onRecap }) {
       <AnimatePresence>
         {showFinish && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center px-4">
-            <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }} className="bg-bg-1 border border-border rounded-2xl p-5 max-w-sm w-full">
+            <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }} className="bg-bg-1 border border-border rounded-2xl p-5 pt-2 max-w-sm w-full">
+              <div className="-mx-1"><WindowNav onClose={() => setShowFinish(false)} /></div>
               <h3 className="font-display font-bold text-lg text-text-primary mb-1">Finish Workout?</h3>
               {activeWorkout?.startTime && (() => { const mins = Math.round((Date.now() - new Date(activeWorkout.startTime)) / 60000); return mins > 90 ? (<div className="mb-3 px-3 py-2 bg-warning/10 border border-warning/30 rounded-lg text-xs text-warning font-mono">Workout is {Math.floor(mins / 60)}h {mins % 60}m long — did you forget to end it?</div>) : null; })()}
               {(() => {
@@ -1061,7 +1062,8 @@ export default function WorkoutPage({ onNavigate, onRecap }) {
       <AnimatePresence>
         {variationData && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center px-4">
-            <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }} className="bg-bg-1 border border-border rounded-2xl p-5 max-w-sm w-full">
+            <motion.div initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }} className="bg-bg-1 border border-border rounded-2xl p-5 pt-2 max-w-sm w-full">
+              <div className="-mx-1"><WindowNav onClose={() => setVariationData(null)} /></div>
               <h3 className="font-display font-bold text-lg text-text-primary mb-2">Save Your Changes?</h3>
               <p className="text-sm text-text-secondary mb-1">You modified "{variationData.originalWorkoutName}":</p>
               <p className="text-xs text-accent font-mono mb-4">{variationData.changeDescription}</p>

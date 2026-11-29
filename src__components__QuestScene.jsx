@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import useBackHandler from '../hooks/useBackHandler';
+import { WindowNav } from './Modal';
 import { PLACES, MEADOW, PW, PH, bakePlace } from '../lib/places';
 import { SKIES, SKY_CELL, GRADES, paintSky } from '../lib/skies';
 import { colourFns } from '../lib/questSkins';
@@ -77,10 +78,7 @@ export default function SceneSheet({ open, onClose, prof, skin, save }) {
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Scene" className="w-full max-h-[80vh] overflow-y-auto bg-bg-1 rounded-t-[28px] p-4 pb-8 border-accent"
         // The accent at full strength: the Quest accent is 25% by default, too faint for a hairline.
         style={{ borderWidth: '1.5px 1.5px 0', borderStyle: 'solid', borderColor: 'rgb(from var(--color-accent) r g b / 1)' }}>
-        <div className="flex items-center justify-between px-1">
-          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.03em' }}>Scene</div>
-          <button onClick={onClose} className="h-11 px-3 font-bold text-text-secondary">Close</button>
-        </div>
+        <div className="px-1 -mt-2"><WindowNav title="SCENE" onClose={onClose} /></div>
         {head('SKIES', `${owned.length} / ${SKIES.length}`)}
         <div className="grid grid-cols-2 gap-3">
           {tile('none', !prof.sky, 'Clear', 'No filter', null, places && <PlaceThumb k="dunes" skin={skin} />, () => save((p) => ({ ...p, sky: null })))}

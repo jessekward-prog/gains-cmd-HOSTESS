@@ -8,6 +8,7 @@ import useQuest, { readTint, readScanlines } from '../hooks/useQuest';
 import useQuestArt, { warmQuestArt, isQuestArtReady, getCachedQuestArt } from '../hooks/useQuestArt';
 import { preloadQuestSprites, isQuestSpritesReady } from '../hooks/useQuestSprites';
 import useBackHandler from '../hooks/useBackHandler';
+import { WindowNav } from './Modal';
 import QuestStage, { stageArt } from './QuestStage';
 import SceneSheet from './QuestScene';
 import { PLACES, placeOf } from '../lib/places';
@@ -395,7 +396,14 @@ function QuestTitleView({ onNavigate, play }) {
     try { await api.updateProgram(autoPg.id, autoPg.name, setAutoWeight(parse(autoPg), autoPick.index, idxs, value)); await reloadPrograms(); }
     catch (e) { showToast('Error: ' + e.message, 'error'); }
   };
-  useBackHandler(favSheet === 'picture', closeSheet);
+  // ‹ (and Android back) steps up one level inside the sheet; ✕ closes it.
+  const sheetBack = () => {
+    if (favSheet === 'autoEx') setFavSheet(autoPick?.from || 'menu');
+    else if (favSheet === 'editGroup' && editGid) { setEditGid(null); setSel([]); }
+    else if (favSheet === 'menu' || favSheet === 'picture') closeSheet();
+    else { setSel([]); setEditGid(null); setFavSheet('menu'); }
+  };
+  useBackHandler(!!favSheet, sheetBack);
   const setPicture = (id) => updProf((pr) => ({ ...pr, favs: (pr.favs || []).map((f) => {
     if (keyOf(f.p, f.w) !== picFor) return f;
     const { card, ...rest } = f;
@@ -596,10 +604,7 @@ function QuestTitleView({ onNavigate, play }) {
       {favSheet && createPortal(
         <div className="fixed inset-0 z-[200] flex items-end g-root" onClick={closeSheet} style={{ background: 'rgba(0,0,0,.55)' }}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-h-[80vh] overflow-y-auto bg-bg-1 rounded-t-[28px] p-4 pb-8">
-            <div className="flex items-center justify-between px-2 pb-3">
-              <div className="text-accent truncate" style={{ font: `600 11px ${MONO}`, letterSpacing: '.16em' }}>{SHEET_TITLE[favSheet].toUpperCase()}</div>
-              <button onClick={closeSheet} className="text-text-tertiary px-2 py-1" style={{ font: `700 13px ${MONO}` }}>Close</button>
-            </div>
+            <div className="px-2 pb-2 -mt-2"><WindowNav title={SHEET_TITLE[favSheet].toUpperCase()} onBack={sheetBack} onClose={closeSheet} /></div>
             {favSheet === 'auto' && (() => {
               const pickRow = (pg, w, i, label, k) => (
                 <button key={k} onClick={() => { setAutoPick({ programId: pg.id, index: i, from: 'auto' }); setFavSheet('autoEx'); }}
@@ -610,7 +615,6 @@ function QuestTitleView({ onNavigate, play }) {
               );
               return (
                 <>
-                  <button onClick={() => setFavSheet('menu')} className="px-2 pb-2 text-text-secondary" style={{ font: `500 12px ${MONO}` }}>‹ Options</button>
                   <p className="px-2 pt-3 pb-2 text-text-tertiary" style={{ font: `400 10px/1.6 ${MONO}` }}>Pick a workout to choose its exercises. Untouched ones follow “Auto weight for every workout” ({agg.autoFailure ? 'on' : 'off'}).</p>
                   {favs.length > 0 && <div className="text-text-tertiary px-2 pb-1.5" style={{ font: `600 10px ${MONO}`, letterSpacing: '.16em' }}>FAVOURITES</div>}
                   {favs.map((f) => pickRow(f.pg, f.w, f.i, f.alias || f.w.name, 'f' + keyOf(f.p, f.w.name)))}
@@ -629,7 +633,6 @@ function QuestTitleView({ onNavigate, play }) {
               const capable = exs.flatMap((e, i) => (autoCapable(e) ? [i] : []));
               return (
                 <>
-                  <button onClick={() => setFavSheet(autoPick.from)} className="px-2 pb-2 text-text-secondary" style={{ font: `500 12px ${MONO}` }}>{autoPick.from === 'menu' ? '‹ Options' : '‹ All workouts'}</button>
                   <div className="px-2 pb-1 font-bold truncate" style={{ fontSize: 17 }}>{aliasOf(autoPg.name, autoW.name) || autoW.name}</div>
                   <p className="px-2 pb-3 text-text-tertiary" style={{ font: `400 10px/1.6 ${MONO}` }}>
                     {autoPg.name} · AUTO {autoCount(autoW)} · untouched ones follow “every workout” ({agg.autoFailure ? 'on' : 'off'})
