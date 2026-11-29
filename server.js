@@ -6,6 +6,7 @@ const session = require('express-session');
 const passport = require('passport');
 const bcrypt = require('bcrypt');
 const db = require('./db');
+const { coachNotes } = require('./coach');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -165,7 +166,6 @@ const REMIX_EXERCISE = obj({
 const SCHEMAS = {
   remix: obj({ exercises: { type: 'array', items: REMIX_EXERCISE }, changeDescription: str, shortLabel: str }),
   program: obj({ name: str, workouts: { type: 'array', items: obj({ name: str, exercises: { type: 'array', items: obj({ name: str, sets: int, repRange: str, restSeconds: int }) } }) } }),
-  analysis: obj({ summary: str, insights: { type: 'array', items: str }, recommendation: str, highlights: str, notesSummary: nullable(str) }),
   cardio: obj({
     activityType: nullable(str), duration: nullable(str), activeCalories: nullable(num), totalCalories: nullable(num),
     avgHeartRate: nullable(num), maxHeartRate: nullable(num), distance: nullable(str), avgPace: nullable(str), source: nullable(str),
@@ -188,15 +188,16 @@ const TONES = {
   analytical: 'Tone: analytical — precise and data-focused; numbers over pep talk.',
   chill: 'Tone: chill and laid-back — relaxed, friendly, low pressure.',
 };
-async function coachTone(userId) {
+async function coachToneKey(userId) {
   try {
     const s = await db.getSettings(userId);
     const a = typeof s.aggression_settings === 'string' ? JSON.parse(s.aggression_settings) : s.aggression_settings;
-    return TONES[a?.coachingTone] || TONES.encouraging;
+    return TONES[a?.coachingTone] ? a.coachingTone : 'encouraging';
   } catch {
-    return TONES.encouraging;
+    return 'encouraging';
   }
 }
+async function coachTone(userId) { return TONES[await coachToneKey(userId)]; }
 
 const badRequest = (res, error) => res.status(400).json({ success: false, error });
 
@@ -1103,7 +1104,20 @@ app.post('/api/analyze-workout', requireAuth, async (req, res) => {
     const duration = Math.round((end - start) / 60000);
     const date = localDate || new Date(endTime).toISOString().split('T')[0];
     
-    let notes = '⏳ AI_ANALYSIS_PENDING';
+    // Coach notes are written by code (coach.js) in this request, so they're
+    // final when the save returns. Old rows may still hold AI notes or the old
+    // pending marker; those are left alone.
+    let notes = '';
+    try {
+      const history = (await db.getWorkoutHistory(req.user.id)).filter((w) => !isMarker(w));
+      notes = coachNotes({
+        workoutName, exercises, duration, history,
+        // This session counts as today, so a back-dated save can't call what it just trained stale.
+        groups: buildMuscleGroupStats([...history, { date: new Date(), exercises }]),
+        tone: await coachToneKey(req.user.id),
+        seed: `${req.user.id}:${startTime}`,
+      }).text;
+    } catch (e) { console.error('Coach notes failed:', e); }
     
     if (cardioStats) {
       let cardioNote = '\n\n📱 Cardio Data';
@@ -1119,113 +1133,14 @@ app.post('/api/analyze-workout', requireAuth, async (req, res) => {
       notes += cardioNote;
     }
     
-    const savedWorkout = await db.saveWorkout(req.user.id, programName, workoutName, date, exercises, duration, notes);
-    res.json({ success: true, workoutId: savedWorkout.id });
-    
-    analyzeWorkoutAsync(req.user.id, savedWorkout.id, programName, workoutName, date, duration, exercises, cardioStats).catch(err => {
-      console.error('Background AI analysis error:', err);
-      // Don't leave the workout showing "pending" forever.
-      db.updateWorkoutNotes(req.user.id, savedWorkout.id, notes.replace('⏳ AI_ANALYSIS_PENDING', '').trim()).catch(() => {});
-    });
+    const savedWorkout = await db.saveWorkout(req.user.id, programName, workoutName, date, exercises, duration, notes.trim());
+    res.json({ success: true, workoutId: savedWorkout.id, notes: notes.trim() });
     
   } catch (error) {
     console.error('Workout save error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
-async function analyzeWorkoutAsync(userId, workoutId, programName, workoutName, date, duration, exercises, cardioStats) {
-  let workoutSummary = `Program: ${programName}\nWorkout: ${workoutName}\nDuration: ${duration} minutes\n\nExercises:\n`;
-
-  const exerciseNotesLog = [];
-
-  if (exercises && Array.isArray(exercises)) {
-    exercises.forEach((ex, i) => {
-      if (!ex) return;
-      workoutSummary += `\n${i + 1}. ${ex.name || 'Unknown Exercise'}\n`;
-      const repRange = ex.repRange || ex.targetReps || 'Not specified';
-      const targetSets = ex.targetSets || 'Not specified';
-      const restTime = ex.restSeconds ? `${Math.floor(ex.restSeconds / 60)}m ${ex.restSeconds % 60}s` : 'Not specified';
-      workoutSummary += `   Target: ${targetSets} sets × ${repRange} reps | Rest: ${restTime}\n`;
-      if (ex.sets && Array.isArray(ex.sets)) {
-        workoutSummary += `   Completed:\n`;
-        ex.sets.forEach((set, j) => {
-          if (set && set.completed) {
-            workoutSummary += `     Set ${j + 1}: ${set.reps || 0} reps @ ${set.weight || 0} kg\n`;
-          }
-        });
-      }
-      if (ex.notes && Array.isArray(ex.notes) && ex.notes.length > 0) {
-        const userNotes = ex.notes.filter(n => n.role === 'user').map(n => n.content).join(' | ');
-        if (userNotes) exerciseNotesLog.push(`${ex.name}: ${userNotes}`);
-      }
-    });
-  }
-  
-  if (cardioStats) {
-    workoutSummary += '\n\nCardio Data (from smartwatch upload):';
-    if (cardioStats.activityType) workoutSummary += '\nActivity: ' + cardioStats.activityType;
-    if (cardioStats.duration) workoutSummary += '\nDuration: ' + cardioStats.duration;
-    if (cardioStats.activeCalories) workoutSummary += '\nActive Cal: ' + cardioStats.activeCalories;
-    if (cardioStats.totalCalories) workoutSummary += '\nTotal Cal: ' + cardioStats.totalCalories;
-    if (cardioStats.avgHeartRate) workoutSummary += '\nAvg HR: ' + cardioStats.avgHeartRate + ' bpm';
-    if (cardioStats.maxHeartRate) workoutSummary += '\nMax HR: ' + cardioStats.maxHeartRate + ' bpm';
-    if (cardioStats.distance) workoutSummary += '\nDistance: ' + cardioStats.distance;
-    if (cardioStats.avgPace) workoutSummary += '\nAvg Pace: ' + cardioStats.avgPace;
-    if (cardioStats.source) workoutSummary += '\nSource: ' + cardioStats.source;
-  }
-
-  const notesContext = exerciseNotesLog.length > 0
-    ? `\n\nIN-WORKOUT NOTES (user's own observations during the session):\n${exerciseNotesLog.join('\n')}`
-    : '';
-
-  const prompt = `Analyze this completed workout and return ONLY a JSON object (no markdown formatting):
-
-${workoutSummary}${notesContext}
-
-Return this exact structure:
-{
-  "summary": "Brief 1-2 sentence workout summary",
-  "insights": ["insight 1", "insight 2", "insight 3"],
-  "recommendation": "One specific recommendation for next workout (do NOT suggest increasing or decreasing weight — there is a separate progression system for that)",
-  "highlights": "One impressive achievement",
-  "notesSummary": "If in-workout notes were provided, write 1-2 sentences summarising the key themes from the user's notes (e.g. what felt good, what was hard, any cues that helped). If no notes were provided, return null."
-}
-
-${await coachTone(userId)}
-
-IMPORTANT: Never recommend weight changes (increasing or decreasing). Weight progression is handled by a separate automated system. Focus recommendations on form, tempo, volume, rest times, exercise variety, or recovery instead.`;
-
-  const aiAnalysis = JSON.parse(await llm({
-    messages: [{ role: 'user', content: prompt }],
-    maxTokens: 1200,
-    temperature: 0.3,
-    timeoutMs: 180000,
-    schema: SCHEMAS.analysis
-  }));
-  
-  if (aiAnalysis.summary && aiAnalysis.highlights) {
-    let updatedNotes = `${aiAnalysis.summary}\n\nHighlight: ${aiAnalysis.highlights}${aiAnalysis.recommendation ? '\n\nRecommendation: ' + aiAnalysis.recommendation : ''}${aiAnalysis.notesSummary ? '\n\n💬 Notes: ' + aiAnalysis.notesSummary : ''}`;
-    
-    if (cardioStats) {
-      let cardioNote = '\n\n📱 Cardio Data';
-      if (cardioStats.activityType) cardioNote += '\nActivity: ' + cardioStats.activityType;
-      if (cardioStats.duration) cardioNote += '\nDuration: ' + cardioStats.duration;
-      if (cardioStats.activeCalories) cardioNote += '\nActive Cal: ' + cardioStats.activeCalories;
-      if (cardioStats.totalCalories) cardioNote += '\nTotal Cal: ' + cardioStats.totalCalories;
-      if (cardioStats.avgHeartRate) cardioNote += '\nAvg HR: ' + cardioStats.avgHeartRate + ' bpm';
-      if (cardioStats.maxHeartRate) cardioNote += '\nMax HR: ' + cardioStats.maxHeartRate + ' bpm';
-      if (cardioStats.distance) cardioNote += '\nDistance: ' + cardioStats.distance;
-      if (cardioStats.avgPace) cardioNote += '\nAvg Pace: ' + cardioStats.avgPace;
-      if (cardioStats.source) cardioNote += '\nSource: ' + cardioStats.source;
-      updatedNotes += cardioNote;
-    }
-    
-    await db.updateWorkoutNotes(userId, workoutId, updatedNotes);
-  } else {
-    throw new Error('AI analysis missing summary/highlights');
-  }
-}
 
 // Extract cardio stats from smartwatch screenshot
 app.post('/api/extract-cardio-stats', requireAuth, async (req, res) => {

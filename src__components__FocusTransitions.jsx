@@ -113,6 +113,8 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
   useEffect(() => {
     const id = result?.workoutId;
     if (!id) return;
+    // The server writes coach notes with the save now (coach.js), so they come back with it.
+    if (typeof result.notes === 'string') { setNotes(result.notes.split('📱 Cardio Data')[0].trim()); return; }
     let stop = false;
     const started = Date.now();
     const poll = async () => {
