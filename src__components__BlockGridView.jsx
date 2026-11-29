@@ -572,15 +572,17 @@ export default function BlockGridView({
               className="relative bg-bg-1 border border-border rounded-2xl w-full max-w-md max-h-[80vh] overflow-y-auto"
             >
               <HandoffPulse n={pulseN} round="rounded-2xl" />
-              <div className="flex items-center justify-between p-3 border-b border-border sticky top-0 bg-bg-1 z-10">
-                <div>
+              <div className="flex items-center justify-between gap-2 p-3 border-b border-border sticky top-0 bg-bg-1 z-10">
+                <motion.button whileTap={{ scale: 0.9 }} onClick={handleClose} aria-label="Back"
+                  className="w-11 h-11 -m-2 flex-shrink-0 flex items-center justify-center text-text-tertiary" style={{ font: '400 30px var(--font-mono)', lineHeight: 1 }}>‹</motion.button>
+                <div className="flex-1 min-w-0">
                   <div className="font-display font-bold text-lg text-text-primary"><MemberName exercises={exercises} members={activeMembers} activeIndex={activeIndex} /></div>
                   <div className="text-[10px] text-text-tertiary font-mono">
                     {targetLabel(activeExercise)}
                   </div>
                 </div>
-                <motion.button whileTap={{ scale: 0.9 }} onClick={handleClose}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg border border-border text-text-muted text-xs">✕</motion.button>
+                <motion.button whileTap={{ scale: 0.9 }} onClick={handleClose} aria-label="Close"
+                  className="w-11 h-11 -m-2 flex-shrink-0 flex items-center justify-center text-text-tertiary" style={{ font: '400 20px var(--font-mono)' }}>✕</motion.button>
               </div>
               {activeMembers && (
                 <SupersetHeader exercises={exercises} indices={activeMembers}

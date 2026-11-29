@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import { useHeaderMessage } from '../context/HeaderMessageContext';
 import { pageVariants } from '../lib/variants';
 import Button from '../components/Button';
-import Modal from '../components/Modal';
+import Modal, { WindowNav } from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ThinkingDots from '../components/ThinkingDots';
 import NavIcon from '../components/NavIcon';
@@ -1707,7 +1707,8 @@ export default function ProgramsPage({ onNavigate }) {
                 onClick={(e) => e.stopPropagation()}
                 className="relative w-full max-w-sm bg-bg-1 border border-border-strong rounded-2xl overflow-hidden"
               >
-                <div className="px-5 py-4 border-b border-border">
+                <div className="px-5 pt-1.5 pb-4 border-b border-border">
+                  <WindowNav onClose={() => setWorkoutMenu(null)} />
                   <p className="font-display font-semibold text-sm text-text-primary truncate">{workoutMenu.workout.name}</p>
                   <p className="text-[10px] font-mono text-text-muted mt-0.5">{(workoutMenu.workout.exercises || []).length} exercises</p>
                 </div>
@@ -1758,6 +1759,7 @@ export default function ProgramsPage({ onNavigate }) {
                 onClick={(e) => e.stopPropagation()}
                 className="relative w-full max-w-xs bg-bg-1 border border-border-strong rounded-2xl p-6 text-center"
               >
+                <div className="-mx-2 -mt-4"><WindowNav onClose={() => setShareModal(null)} /></div>
                 <div className="text-3xl mb-2">⇪</div>
                 <p className="font-display font-bold text-base text-text-primary mb-1">{shareModal.workoutName}</p>
                 <p className="text-xs text-text-muted font-mono mb-4">Share this code with anyone</p>
@@ -1792,6 +1794,7 @@ export default function ProgramsPage({ onNavigate }) {
                 onClick={(e) => e.stopPropagation()}
                 className="relative w-full max-w-xs bg-bg-1 border border-border-strong rounded-2xl p-6"
               >
+                <div className="-mx-2 -mt-4"><WindowNav onClose={closeImport} /></div>
                 <p className="font-display font-bold text-base text-text-primary mb-1">Import Workout</p>
                 <p className="text-xs text-text-muted font-mono mb-4">Enter a share code to import a workout</p>
                 <input

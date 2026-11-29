@@ -1061,7 +1061,7 @@ export default function FocusWorkout({
   const { boss: wBoss, offerable: bossDue, wk: bossWk } = useWeeklyBoss();
   const [bossAsk, setBossAsk] = useState(0); // when the offer opened (ms epoch), 0 = not on offer
   const [banishAt, setBanishAt] = useState(0);
-  const canBoss = !!wBoss && bossDue && !workout.bossFight && !workout.bossOffered;
+  const canBoss = quest && !!wBoss && bossDue && !workout.bossFight && !workout.bossOffered; // Quest Mode only
   const fightBoss = () => {
     const name = wBoss.exercise;
     let last = null; // prefill from your last time on it
@@ -2145,7 +2145,7 @@ export default function FocusWorkout({
               // portals to <body> at z 9997+, so the scanlines read over it.
               <div key={goAt} className="absolute inset-0 z-20 rounded-[28px] overflow-hidden flex items-center justify-center pointer-events-none"
                 style={{ background: GO_RED_HEX, animation: `fx-flash-bg ${GO_MS}ms ease both` }}>
-                <GoFlash />
+                {quest && <GoFlash />}{/* the frames are Quest's; normal mode is just the red */}
                 <div className="absolute inset-0" style={{ background: GO_RED_HEX, opacity: GO_RED }} />
                 <span style={{ position: 'relative', zIndex: 1, color: '#fff', fontFamily: RED_FONT, fontSize: 132, fontWeight: 700, letterSpacing: '-0.03em', textShadow: '0 2px 20px rgba(0,0,0,.45)', animation: `fx-flash ${GO_MS}ms cubic-bezier(.2,1.2,.3,1) both` }}>GO</span>
               </div>

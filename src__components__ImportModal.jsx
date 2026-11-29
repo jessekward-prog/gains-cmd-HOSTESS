@@ -2,6 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { overlayVariants, modalVariants } from '../lib/variants';
 import useBackHandler from '../hooks/useBackHandler';
+import { WindowNav } from './Modal';
 
 // ── Shared image compressor ──────────────────────────────────────────
 function compressImage(file, maxWidth = 1200) {
@@ -332,9 +333,8 @@ export default function ImportModal({ open, onClose, onImported }) {
             className="relative w-full max-w-sm bg-bg-1 border border-border-strong rounded-t-2xl sm:rounded-2xl overflow-hidden max-h-[90vh] flex flex-col">
 
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
-              <div className="font-display font-semibold text-base text-text-primary">Import Workout Data</div>
-              <button onClick={handleClose} className="text-text-tertiary text-xl leading-none">×</button>
+            <div className="px-5 py-1.5 border-b border-border flex-shrink-0">
+              <WindowNav title="IMPORT WORKOUT DATA" onClose={handleClose} />
             </div>
 
             {/* Tabs */}

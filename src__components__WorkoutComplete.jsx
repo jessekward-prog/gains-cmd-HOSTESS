@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useState, useEffect } from 'react';
 import Button from './Button';
 import useBackHandler from '../hooks/useBackHandler';
+import { WindowNav } from './Modal';
 
 function Confetti() {
   const particles = Array.from({ length: 30 }, (_, i) => ({
@@ -68,8 +69,9 @@ export default function WorkoutComplete({ result, duration, onClose }) {
             initial={{ scale: 0.5, opacity: 0, y: 40 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             transition={{ type: 'spring', damping: 15, stiffness: 200, delay: 0.2 }}
-            className="relative w-[90%] max-w-sm bg-bg-1 border border-border-strong rounded-2xl p-6 text-center"
+            className="relative w-[90%] max-w-sm bg-bg-1 border border-border-strong rounded-2xl p-6 pt-2 text-center"
           >
+            <div className="-mx-2"><WindowNav onClose={onClose} /></div>
             {/* Trophy */}
             <motion.div
               initial={{ scale: 0 }}
