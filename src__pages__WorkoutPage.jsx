@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
 import { bloom } from '../lib/bloom';
-import { useTheme } from '../context/ThemeContext';
 import { useNavigation } from '../context/NavigationContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWorkout } from '../context/WorkoutContext';
@@ -14,7 +13,7 @@ import BlockGridView from '../components/BlockGridView';
 import SupersetCard from '../components/SupersetCard';
 import CardioCard from '../components/CardioCard';
 import FocusWorkout from '../components/FocusWorkout';
-import { Countdown, FinishFlow } from '../components/FocusTransitions';
+import { Countdown } from '../components/FocusTransitions';
 import { summarize, workoutLayout as readLayout, isCardio } from '../lib/focus';
 import { moodState } from '../lib/mood';
 
@@ -60,7 +59,7 @@ function compressImage(file, maxWidth = 800) {
   });
 }
 
-export default function WorkoutPage({ onNavigate }) {
+export default function WorkoutPage({ onNavigate, onRecap }) {
   // Leaving the workout (finish, cancel) returns to the screen it was started
   // from — the quest screen for a quest — instead of stacking a new one.
   const { returnTo } = useNavigation();
@@ -95,12 +94,6 @@ export default function WorkoutPage({ onNavigate }) {
   // Quest Mode has its own opening: the hero setting off across the meadow.
   const [countdown, setCountdown] = useState(() =>
     isFocus && !isQuest && !!activeWorkout && Date.now() - new Date(activeWorkout.startTime).getTime() < 4000);
-  const [finishing, setFinishing] = useState(null); // { summary } while the finish flow is up
-  // Keep Quest Mode's look through the loot and summary, after the workout itself is cleared.
-  const { setQuestHold } = useTheme();
-  const holdQuest = !!finishing?.quest;
-  useEffect(() => { setQuestHold(holdQuest); return () => setQuestHold(false); }, [holdQuest, setQuestHold]);
-  const [finishError, setFinishError] = useState(null);
   const [activeTimerIndices, setActiveTimerIndices] = useState({});
 
   const handleTimerActiveChange = useCallback((exerciseIndex, isActive) => {
@@ -723,23 +716,28 @@ export default function WorkoutPage({ onNavigate }) {
 
   // The Focus finish flow opens before the save so its analysis screen can
   // pace itself to the request; the summary is taken first because
-  // finishWorkout clears the active workout.
+  // finishWorkout clears the active workout. It's a window over the home
+  // screen (App owns it, so it outlives this page): home goes underneath now,
+  // and the save result is handed up when it lands.
   const runFinish = useCallback(async (afterSave) => {
     setCompleting(true);
-    setFinishError(null);
     // questKey (the start time) keys the quest's XP + chest, so the loot can open
     // before the save even returns — and never twice.
-    if (isFocus) setFinishing({ summary: summarize(activeWorkout, workoutHistory), quest: isQuest, questKey: activeWorkout.startTime });
+    if (isFocus) {
+      onRecap({ summary: summarize(activeWorkout, workoutHistory), quest: isQuest, questKey: activeWorkout.startTime, result: null, failed: null });
+      returnTo(isQuest ? 'quest' : 'programs');
+    }
     try {
       const result = await finishWorkout(cardioStats);
       if (afterSave) await afterSave();
-      setCompleteResult(result);
+      if (isFocus) onRecap((r) => r && { ...r, result });
+      else setCompleteResult(result);
     } catch (e) {
-      if (isFocus) setFinishError(e.message);
+      if (isFocus) onRecap((r) => r && { ...r, failed: e.message });
       else showToast('Error: ' + e.message, 'error');
       setCompleting(false);
     }
-  }, [isFocus, activeWorkout, workoutHistory, finishWorkout, cardioStats, showToast]);
+  }, [isFocus, isQuest, activeWorkout, workoutHistory, finishWorkout, cardioStats, showToast, onRecap, returnTo]);
 
   const handleConfirmFinish = useCallback(async () => {
     setShowFinish(false);
@@ -806,26 +804,6 @@ export default function WorkoutPage({ onNavigate }) {
   // finishes; if this page swapped its motion root for a plain element while
   // exiting, the check never runs and the old page stays on screen forever
   // while the nav moves on.
-  if (finishing) {
-    return (
-      <motion.div variants={pageVariants} initial="initial" animate="animate" exit="exit">
-      <FinishFlow
-        quest={!!finishing.quest}
-        questKey={finishing.questKey}
-        summary={finishing.summary}
-        result={completeResult}
-        failed={finishError}
-        onDone={() => {
-          const wasQuest = !!finishing.quest;
-          setFinishing(null); setFinishError(null); setCompleting(false); setCardioStats(null);
-          if (!finishError) { setCompleteResult(null); returnTo(wasQuest ? 'quest' : 'programs'); }
-        }}
-        onProgress={() => { setFinishing(null); setCompleteResult(null); setCompleting(false); setCardioStats(null); returnTo('recommendations'); }}
-      />
-      </motion.div>
-    );
-  }
-
   // finishWorkout clears activeWorkout before the result arrives, so the
   // completion screen has to be checked first.
   if (completeResult) {

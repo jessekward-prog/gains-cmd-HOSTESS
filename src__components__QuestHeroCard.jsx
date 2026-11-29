@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import useBackHandler from '../hooks/useBackHandler';
+import { Window } from './Modal';
 import { revealing } from '../lib/reveal';
 import useQuest from '../hooks/useQuest';
 import useQuestArt from '../hooks/useQuestArt';
@@ -76,7 +75,6 @@ export default function QuestHeroCard({ open, onClose }) {
   // Every pick saves straight to the account; this just says so if it fails.
   const save = (fn) => updProf(fn).catch((e) => showToast('Not saved: ' + e.message, 'error'));
   const [vaultOpen, setVaultOpen] = useState(false);
-  useBackHandler(open && !vaultOpen, onClose);
   if (!open) return null;
 
   const lvl = prof.lvl;
@@ -90,15 +88,11 @@ export default function QuestHeroCard({ open, onClose }) {
   const nextUp = ups.length ? ups.filter((u) => u[0] === ups[0][0]) : [];
   const owned = BORDERS.filter((x) => ownsBorder(prof, lvl, x));
 
-  // The vault sits outside the backdrop: React events bubble through portals
+  // The vault sits outside the window: React events bubble through portals
   // along the component tree, so inside it every tap would close this card.
-  return (<>{createPortal(
-    <div onClick={onClose} className="fixed inset-0 z-[210] overflow-y-auto flex justify-center items-start" style={{ background: '#050505', padding: '20px 18px 32px' }}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full flex flex-col gap-3.5" style={{ maxWidth: 340, fontFamily: DISPLAY, color: '#f0f0f0', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
-        <div className="flex justify-between items-center">
-          <span style={{ font: `500 10px ${MONO}`, letterSpacing: '.16em', color: '#666' }}>HERO CARD</span>
-          <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, marginRight: -10, borderRadius: 14, color: '#999', font: `400 20px ${MONO}` }}>×</button>
-        </div>
+  return (<>
+    <Window title="HERO CARD" onClose={onClose} z={210} width={376} navColor="#999" panelStyle={{ background: '#050505', boxShadow: '0 24px 80px rgba(0,0,0,.7), inset 0 0 0 1px #222' }}>
+      <div className="w-full flex flex-col gap-3.5 mx-auto" style={{ maxWidth: 340, fontFamily: DISPLAY, color: '#f0f0f0', padding: '4px 18px 24px' }}>
         <button onClick={() => setVaultOpen(true)} aria-label="Change card" className="relative block text-left" style={{ ...(fx ? { width: '84%', margin: '20px auto 14px', aspectRatio: '5 / 7', borderRadius: 8 } : { width: '100%', padding: bc[1], borderRadius: 18 + bc[1], background: bc[0] }), boxShadow: `0 0 40px ${bc[2]}` }}>
           <div className="relative overflow-hidden" style={fx ? { ...faceInset(fx.T), background: '#0b0b0b' } : { aspectRatio: '5 / 7', borderRadius: 18, background: '#0b0b0b' }}>
             {card ? (
@@ -219,9 +213,9 @@ export default function QuestHeroCard({ open, onClose }) {
         <button onClick={onClose} style={{ height: 56, borderRadius: 18, background: '#ff2222', color: '#fff', fontWeight: 800, fontSize: 15 }}>Save card</button>
         <div className="text-center" style={{ marginTop: -6, font: `400 10px ${MONO}`, color: '#666' }}>Every change is saved to your account as you make it.</div>
       </div>
-    </div>,
-    document.body,
-  )}{vaultOpen && <QuestVault onClose={() => setVaultOpen(false)} />}</>);
+    </Window>
+    {vaultOpen && <QuestVault onClose={() => setVaultOpen(false)} onCloseAll={onClose} />}
+  </>);
 }
 
 // Opens below the big card, so it scrolls itself into view.

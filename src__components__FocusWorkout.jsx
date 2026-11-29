@@ -41,6 +41,7 @@ import { useWorkout } from '../context/WorkoutContext';
 import { useTheme } from '../context/ThemeContext';
 import { aggressionOf, acceptLevelUp, snoozeLevelUp } from '../lib/levelup';
 import { exerciseConfig, nextSetNow } from '../lib/autofail';
+import { CALIBRATE_MS, QUIET_MS } from '../lib/repcount';
 
 const MONO = 'var(--font-mono)';
 const letter = (k) => 'ABCD'[k] || String(k + 1);
@@ -890,6 +891,33 @@ function Handoff({ exercises, blocks, from, to, stats, onGo }) {
 // Console 2000 marks each action with the face button that runs it; every
 // other skin shows nothing at all.
 const GLYPHS = { t: ['△', 't'], c: ['○', 'c'], x: ['✕', 'x'], s: ['□', 's'] };
+// The quiet stretch after the last rep, drawn as a fill sweeping the attack
+// button, so the wait before the set ends (and logs itself) shows as progress.
+// `wait` = ms after the set ends before it moves on by itself: 0 for a chain,
+// the auto-accept delay for a single set, null when nothing happens until a tap.
+const AUTO_ACCEPT_MS = 5000;
+function AutoFill({ peek, phase, wait }) {
+  const el = useRef(null);
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const pk = peek?.();
+      const d = el.current;
+      if (!d) return;
+      const total = QUIET_MS + (wait || 0);
+      const t = !pk ? 0
+        : phase === 'done' ? (wait == null ? 0 : QUIET_MS + Date.now() - pk.doneAt)
+          : pk.count > 0 && pk.quiet >= 500 ? pk.quiet : 0;
+      d.style.opacity = t > 0 ? '1' : '0';
+      d.style.transform = `scaleX(${Math.min(1, t / total)})`;
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [peek, phase, wait]);
+  return <span ref={el} aria-hidden="true" className="absolute inset-0 origin-left" style={{ background: 'rgba(255,255,255,.3)', opacity: 0, transition: 'opacity .2s' }} />;
+}
+
 function Glyph({ k }) {
   const { questSkin } = useTheme() || {};
   if (!questSkin?.glyphs) return null;
@@ -1340,7 +1368,7 @@ export default function FocusWorkout({
   const prevGPhase = useRef(gPhase);
   useEffect(() => {
     // Hold over and counting: that is the set going live, so rest is over too.
-    if (prevGPhase.current === 'hold' && gPhase === 'counting') skipRest();
+    if (prevGPhase.current === 'hold' && gPhase === 'counting') { skipRest(); playBeep('work'); }
     if (gPhase === 'idle') gTarget.current = null;
     prevGPhase.current = gPhase;
     // Superset / drop chain: 5 s of stillness advances to the next set (using
@@ -1362,17 +1390,28 @@ export default function FocusWorkout({
   // Chains already advance on their own when the count ends, so they are left alone.
   useEffect(() => {
     if (gPhase !== 'done' || !repSensor?.auto?.accept || !gTarget.current || gTarget.current.multi) return undefined;
-    const id = setTimeout(advanceGuided, 5000);
+    const id = setTimeout(advanceGuided, AUTO_ACCEPT_MS);
     return () => clearTimeout(id);
   }, [gPhase]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Auto progress: from set 2 on, when rest ends, the next count-in starts by itself.
+  // Auto progress: from set 2 on, the 5 s hold IS the last 5 s of rest. Three
+  // beeps warn it's coming, the rest stops (so its own end sound and GO don't
+  // land mid-hold) and GO fires when counting starts. A rest skipped before the
+  // 5 s mark starts the hold straight away.
+  const autoGo = () => repSensor?.auto?.progress && gCard && gPhase === 'idle' && gStep.si >= 1;
   const wasResting = useRef(timer.isRunning);
   useEffect(() => {
     const ended = wasResting.current && !timer.isRunning;
     wasResting.current = timer.isRunning;
-    if (!ended || !repSensor?.auto?.progress || !gCard || gPhase !== 'idle' || gStep.si < 1) return;
-    startGuided();
+    if (ended && autoGo()) startGuided();
   }, [timer.isRunning]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!timer.isRunning || timer.remaining > Math.ceil(CALIBRATE_MS / 1000) || !autoGo()) return;
+    playBeep('countdown', 3);
+    vibrate([120, 180, 120, 180, 120]);
+    wasResting.current = false; // this stop is ours, not a rest that ran out
+    timer.stop();
+    startGuided();
+  }, [timer.remaining, timer.isRunning]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Swipe ─────────────────────────────────────────────────────────
   const swipe = (dir) => {
@@ -1982,9 +2021,10 @@ export default function FocusWorkout({
                     </button>
                   ) : (!isTimed || ((kind === 'bfr' || kind === 'timed') && fs.completed)) && (
                     <button onClick={() => (gLiveHere && gMulti ? advanceGuided() : complete(ei, chainEnd, chain))}
-                      className={`mt-2.5 w-full h-[50px] flex-shrink-0 rounded-[18px] font-extrabold text-[17px] transition-colors active:scale-[.98]${finishedBtn ? '' : ' q-cta'}`}
+                      className={`relative overflow-hidden mt-2.5 w-full h-[50px] flex-shrink-0 rounded-[18px] font-extrabold text-[17px] transition-colors active:scale-[.98]${finishedBtn ? '' : ' q-cta'}`}
                       style={{ background: finishedBtn ? 'var(--g-ok-soft)' : 'var(--color-accent)', color: finishedBtn ? 'var(--color-success)' : 'var(--color-on-accent)' }}>
-                      <Glyph k="x" />{completeLabel}
+                      {gLiveHere && <AutoFill peek={repSensor.peek} phase={gPhase} wait={gMulti ? 0 : repSensor.auto?.accept ? AUTO_ACCEPT_MS : null} />}
+                      <span className="relative"><Glyph k="x" />{completeLabel}</span>
                     </button>
                   )}
                   </div>

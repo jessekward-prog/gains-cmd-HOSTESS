@@ -1237,6 +1237,8 @@ html.text-size-large .g-root { zoom: 1.06; }
 .fx-pop { animation: fx-pop .35s cubic-bezier(.2,1.6,.4,1) both; }
 .fx-up { animation: fx-up .32s cubic-bezier(.32,.72,0,1) both; }
 .fx-fade { animation: fx-fade .25s both; }
+@keyframes fx-win { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+.fx-win { animation: fx-win .24s cubic-bezier(.2,1,.3,1) both; }
 .fx-dots > span { animation: fx-dot 1s infinite; }
 .fx-dots > span:nth-child(2) { animation-delay: .15s; }
 .fx-dots > span:nth-child(3) { animation-delay: .3s; }

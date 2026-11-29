@@ -3,20 +3,23 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 
 export const COUNT_IN_SEC = 5;
 
-export function playBeep(type) {
+export function playBeep(type, times = 1) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.frequency.value = type === 'work' ? 880 : type === 'countdown' ? 660 : 440;
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 0.25);
+    for (let i = 0; i < times; i++) {
+      const at = ctx.currentTime + i * 0.3;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = type === 'work' ? 880 : type === 'countdown' ? 660 : 440;
+      gain.gain.setValueAtTime(0.3, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+      osc.start(at);
+      osc.stop(at + 0.2);
+    }
   } catch {}
 }
 

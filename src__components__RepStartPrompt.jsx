@@ -66,7 +66,7 @@ export default function useRepStartPrompt() {
           <Toggle label="Auto accept" on={draft.count && draft.accept} disabled={!draft.count} onToggle={() => toggle('accept')}
             help="Five seconds after a counted set ends, it is logged with the count." />
           <Toggle label="Auto progress" on={draft.count && draft.progress} disabled={!draft.count} onToggle={() => toggle('progress')}
-            help="From set 2 on, when rest ends, the next five-second count-in starts by itself." />
+            help="From set 2 on, three beeps with five seconds of rest left, and those last five seconds become the count-in." />
         </div>
         <div className="flex gap-2 mt-5">
           <button type="button" onClick={() => chooseGuided(false)}

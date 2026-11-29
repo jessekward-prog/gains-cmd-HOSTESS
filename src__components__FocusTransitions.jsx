@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import useBackHandler from '../hooks/useBackHandler';
+import { Window } from './Modal';
 import { useHaptics } from '../hooks/useHaptics';
 import * as api from '../lib/api';
 import { TAGS, blockName, buildBlocks, fmtW, mmss } from '../lib/focus';
@@ -25,6 +26,10 @@ const PENDING = /⏳?\s*AI_ANALYSIS_PENDING/;
 // ancestor turns position:fixed into "fixed to that ancestor".
 const LAYER = 'fixed inset-0 z-[200] bg-bg-0 g-root';
 const portal = (node) => createPortal(node, document.body);
+// The finish screens are windows over the home screen (App renders them there).
+// Tall enough for the centred analysis/PR/loot screens to keep their shape.
+const FILL = 'min(560px, calc(100dvh - 110px))';
+const WIN = { z: 200, width: 440, panelStyle: { background: 'var(--color-bg-0)' } };
 
 // ── 3 · 2 · 1 · GO ──────────────────────────────────────────────────
 export function Countdown({ workout, onDone }) {
@@ -150,29 +155,35 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
   useEffect(() => () => { moodState.finish = null; }, []);
 
   const finish = useCallback(() => onDone(), [onDone]);
-  useBackHandler(phase === 'summary', finish);
+  // Nothing closes the recap while the save is still in flight: a failure
+  // after it had gone would go unseen.
+  const saved = !!result || !!failed;
+  const toSummary = () => setPhase('summary');
 
   if (phase === 'loot' && !failed) {
     // The loot IS a quest's reward moment: straight on to the summary after it
     // (coach notes keep arriving there; PRs are on the summary too).
-    return <QuestLoot exercises={summary.exercises} questKey={questKey} onDone={() => setPhase('summary')} />;
+    return <QuestLoot exercises={summary.exercises} questKey={questKey} saved={saved} onDone={toSummary} onClose={finish} />;
   }
 
   if (failed) {
-    return portal(
-      <div className={`${LAYER} flex flex-col justify-center px-7 fx-fade`}>
+    return (
+      <Window title="COULDN'T SAVE" onClose={finish} {...WIN}>
+      <div className="flex flex-col justify-center px-7 pb-7" style={{ minHeight: 320 }}>
         <div className="text-error" style={{ font: `500 11px ${MONO}`, letterSpacing: '.16em' }}>COULDN'T SAVE</div>
         <div className="mt-2" style={{ fontSize: 32, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>Your workout is still open</div>
         <p className="mt-3 text-sm text-text-secondary">{failed}</p>
         <button onClick={finish} className="mt-8 h-14 rounded-[18px] bg-accent font-extrabold" style={{ color: 'var(--color-on-accent)' }}>Back to workout</button>
       </div>
+      </Window>
     );
   }
 
   if (phase === 'analysis') {
     const lines = ['Saving session', `Comparing with your past ${summary.name} sessions`, 'Checking progression on every lift', 'Coach is writing notes'];
-    return portal(
-      <div className={`${LAYER} flex flex-col justify-center px-7 fx-fade`}>
+    return (
+      <Window title="FINISHING" locked={!saved} onBack={toSummary} onClose={finish} {...WIN}>
+      <div className="flex flex-col justify-center px-7 pb-7" style={{ minHeight: FILL }}>
         <div className="text-accent fx-in" style={{ font: `500 11px ${MONO}`, letterSpacing: '.16em' }}>FINISHING</div>
         <div className="mt-2" style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1, animation: 'fx-in .3s .05s both' }}>{summary.name}</div>
         <div className="flex flex-col gap-3.5 mt-9">
@@ -199,14 +210,16 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
           <div className="h-full bg-accent" style={{ width: `${Math.min(100, step * 25)}%`, transition: 'width .6s cubic-bezier(.2,1,.3,1)' }} />
         </div>
       </div>
+      </Window>
     );
   }
 
   if (phase === 'pr') {
     const p = summary.prs[0];
     const delta = Math.round(Math.abs(p.w - p.best) * 10) / 10;
-    return portal(
-      <div onClick={() => setPhase('summary')} className={`${LAYER} flex flex-col items-center justify-center text-center cursor-pointer overflow-hidden fx-fade`}>
+    return (
+      <Window title="PERSONAL RECORD" onBack={toSummary} onClose={finish} {...WIN}>
+      <div onClick={toSummary} className="relative flex flex-col items-center justify-center text-center cursor-pointer overflow-hidden" style={{ minHeight: FILL }}>
         <div className="absolute w-80 h-80 rounded-full" style={{ border: '2px solid var(--color-pr)', animation: 'fx-burst 1.4s .2s cubic-bezier(.2,.8,.3,1) both' }} />
         <div className="absolute w-80 h-80 rounded-full" style={{ border: '2px solid var(--color-pr)', animation: 'fx-burst 1.4s .45s cubic-bezier(.2,.8,.3,1) both' }} />
         <div className="relative" style={{ font: `700 12px ${MONO}`, letterSpacing: '.24em', color: 'var(--g-pr-ink)', animation: 'fx-in .3s .1s both' }}>NEW PERSONAL RECORD</div>
@@ -215,8 +228,9 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
         <div className="relative text-text-secondary" style={{ font: `500 14px ${MONO}`, animation: 'fx-in .3s .6s both' }}>
           kg × {p.r} · {p.assisted ? `−${delta} kg assistance` : p.w === p.best ? 'more reps at your best weight' : `+${delta} kg on your best`}
         </div>
-        <div className="absolute text-text-tertiary" style={{ bottom: 'calc(48px + env(safe-area-inset-bottom, 0px))', font: `400 11px ${MONO}` }}>Tap to continue</div>
+        <div className="absolute text-text-tertiary" style={{ bottom: 28, font: `400 11px ${MONO}` }}>Tap to continue</div>
       </div>
+      </Window>
     );
   }
 
@@ -226,9 +240,9 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
   const cell = (i) => ({ animation: `fx-in .4s ${0.3 + i * 0.08}s cubic-bezier(.2,1.3,.4,1) both` });
   const tiles = [[`${dur}m`, 'DURATION'], [vol, 'KG MOVED'], [String(summary.sets), 'SETS']];
   if (summary.cal) tiles.push([summary.cal.toLocaleString(), 'CALORIES']);
-  return portal(
-    <div className={`${LAYER} overflow-y-auto overflow-x-hidden`}>
-      <div className="max-w-xl mx-auto px-5 pb-8" style={{ paddingTop: 'calc(20px + env(safe-area-inset-top, 0px))' }}>
+  return (
+    <Window title="RECAP" locked={!saved} onClose={finish} {...WIN} width={576}>
+      <div className="px-5 pb-6 pt-1">
         <div className="text-success" style={{ font: `500 11px ${MONO}`, letterSpacing: '.16em', animation: 'fx-in .4s .05s both' }}>✓ WORKOUT COMPLETE</div>
         <div className="mt-2.5 origin-left" style={{ fontSize: 46, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1.15, animation: 'fx-pop .5s .1s cubic-bezier(.2,1.3,.4,1) both' }}><Ticker>{summary.name}</Ticker></div>
         <div className="mt-2 text-text-tertiary" style={{ font: `400 12px ${MONO}`, animation: 'fx-in .4s .2s both' }}>{summary.prog} · {date}</div>
@@ -284,9 +298,9 @@ export function FinishFlow({ summary, result, failed, onDone, onProgress, quest 
             <span className="text-text-secondary" style={{ font: `500 13px ${MONO}` }}>{x.best}</span>
           </div>
         ))}
-        <button onClick={finish} className="mt-6 w-full h-[58px] rounded-[20px] bg-accent font-extrabold text-[17px]" style={{ color: 'var(--color-on-accent)', animation: 'fx-in .4s 1s both' }}>Done</button>
+        <button onClick={finish} disabled={!saved} className="mt-6 w-full h-[58px] rounded-[20px] bg-accent font-extrabold text-[17px] disabled:opacity-60" style={{ color: 'var(--color-on-accent)', animation: 'fx-in .4s 1s both' }}>{saved ? 'Done' : 'Saving…'}</button>
       </div>
-    </div>
+    </Window>
   );
 }
 
@@ -397,7 +411,7 @@ function Strength({ rows }) {
 // Quest Mode's loot, first thing after the last monster falls: bank the XP and
 // roll the chest in one keyed step (clearQuest), so it can't award twice, then
 // play it out — trophy → reel → reveal — while the save runs behind it.
-function QuestLoot({ exercises, questKey, onDone }) {
+function QuestLoot({ exercises, questKey, saved, onDone, onClose }) {
   const { prof, updProf } = useQuest();
   const [start] = useState(() => ({ prof, session: questSession(exercises, xpMult(prof, prof.lvl)), at: Date.now() }));
   const [cardOpen, setCardOpen] = useState(false);
@@ -418,8 +432,9 @@ function QuestLoot({ exercises, questKey, onDone }) {
   const k = Math.min(1, t / 1.0);
   const xpNow = Math.round(start.session.xp * (1 - Math.pow(1 - k, 3)));
 
-  return portal(
-    <div onClick={() => setSkipped(true)} className={`${LAYER} overflow-y-auto overflow-x-hidden flex flex-col items-center justify-center text-center px-6 fx-fade`} style={{ background: '#050505' }}>
+  return (<>
+    <Window title="QUEST CLEAR" locked={!saved} onBack={onDone} onClose={onClose} {...WIN} navColor="#999" panelStyle={{ background: '#050505', boxShadow: '0 24px 80px rgba(0,0,0,.7), inset 0 0 0 1px #222' }}>
+    <div onClick={() => setSkipped(true)} className="flex flex-col items-center justify-center text-center px-6 pb-6" style={{ minHeight: FILL }}>
       <div style={{ font: `500 11px ${MONO}`, letterSpacing: '.16em', color: '#ff2222' }}>QUEST CLEAR</div>
       <div className="mt-2" style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>+{xpNow.toLocaleString()} XP</div>
       <div className="mt-2 text-text-secondary" style={{ font: `400 12px ${MONO}` }}>
@@ -453,9 +468,10 @@ function QuestLoot({ exercises, questKey, onDone }) {
       </div>
       <div className="mt-3 text-text-tertiary" style={{ font: `400 10px ${MONO}`, opacity: shown ? 0 : 1 }}>Tap to skip
       </div>
-      {cardOpen && <QuestHeroCard open onClose={() => setCardOpen(false)} />}
     </div>
-  );
+    </Window>
+    {cardOpen && <QuestHeroCard open onClose={() => setCardOpen(false)} />}
+  </>);
 }
 
 // The quest's line on the summary: what it banked and what the chest dropped.

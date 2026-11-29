@@ -14,6 +14,7 @@ import NavIcon from './components/NavIcon';
 import ExerciseNameOptions from './components/ExerciseNameOptions';
 import QuestTitle from './components/QuestTitle';
 import AppearanceSync from './components/AppearanceSync';
+import { FinishFlow } from './components/FocusTransitions';
 import ErrorBoundary from './components/ErrorBoundary';
 import PinGate from './components/PinGate';
 import WaveBackground from './components/WaveBackground';
@@ -51,7 +52,7 @@ function AppShell() {
   useEffect(() => native.onReady(() => native.send({ t: 'tab', tab })), [tab]);
 
   // Quest Mode has its own look (Settings → Quest), only on the quest screens.
-  const { setQuestActive, questSkin } = useTheme();
+  const { setQuestActive, setQuestHold, questSkin } = useTheme();
   const inQuest = tab === 'quest' || (tab === 'workout' && !!activeWorkout?.quest);
   useLayoutEffect(() => { setQuestActive(inQuest); }, [inQuest, setQuestActive]);
 
@@ -109,6 +110,14 @@ function AppShell() {
 
   const handleNavExpanded = useCallback((v) => setNavExpanded(v), []);
 
+  // The end-of-workout recap: a window over the home screen. It lives here, not
+  // in WorkoutPage, because finishing sends you home underneath it and the save
+  // result still has to reach it after that page has gone.
+  const [recap, setRecap] = useState(null); // { summary, quest, questKey, result, failed }
+  // Keep Quest Mode's look through the loot and summary, after the workout itself is cleared.
+  const holdQuest = !!recap?.quest;
+  useEffect(() => { setQuestHold(holdQuest); }, [holdQuest, setQuestHold]);
+
   // Every tab shares this one scroll area — start each tab at the top instead
   // of wherever the last page was scrolled to.
   const scrollRef = useRef(null);
@@ -138,7 +147,7 @@ function AppShell() {
               old page then stayed on screen for good while the nav moved on.
               Pages still play their own entrance animation on mount. */}
             {tab === 'programs' && <ProgramsPage key="programs" onNavigate={navigate} />}
-            {tab === 'workout' && <WorkoutPage key="workout" onNavigate={navigate} />}
+            {tab === 'workout' && <WorkoutPage key="workout" onNavigate={navigate} onRecap={setRecap} />}
             {tab === 'quest' && <QuestTitle key="quest" onNavigate={navigate} />}
             {tab === 'history' && <HistoryPage key="history" />}
             {tab === 'coach' && <CoachPage key="coach" />}
@@ -157,6 +166,20 @@ function AppShell() {
         hasActiveWorkout={!!activeWorkout}
         onExpandedChange={handleNavExpanded}
       />
+
+      {recap && (
+        <FinishFlow
+          key={recap.questKey}
+          quest={recap.quest}
+          questKey={recap.questKey}
+          summary={recap.summary}
+          result={recap.result}
+          failed={recap.failed}
+          // A failed save leaves the workout open: go back to it.
+          onDone={() => { const f = recap.failed; setRecap(null); if (f) navigate('workout'); }}
+          onProgress={() => { setRecap(null); navigate('recommendations'); }}
+        />
+      )}
 
       <ExerciseNameOptions />
       <AppearanceSync />

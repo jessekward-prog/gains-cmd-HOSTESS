@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigation } from '../context/NavigationContext';
 
 /**
@@ -21,13 +21,18 @@ import { useNavigation } from '../context/NavigationContext';
  */
 export default function useBackHandler(active, handler) {
   const { registerBackHandler } = useNavigation();
+  // Registered once per `active`, calling the latest handler: re-registering on
+  // every render moved a re-rendered parent above its open child, so back
+  // closed the wrong one.
+  const ref = useRef(handler);
+  ref.current = handler;
 
   useEffect(() => {
     if (!active) return;
     const unregister = registerBackHandler(() => {
-      const result = handler();
+      const result = ref.current();
       return result !== false; // default: assume handled if no return value
     });
     return unregister;
-  }, [active, handler, registerBackHandler]);
+  }, [active, registerBackHandler]);
 }

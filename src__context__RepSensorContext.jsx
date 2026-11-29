@@ -62,6 +62,7 @@ export function RepSensorProvider({ children }) {
   const guidedRef = useRef(false);
   const phaseRef = useRef('idle');
   const setStartAt = useRef(0);
+  const doneAt = useRef(0);
   guidedRef.current = guided;
   const setPhase = useCallback((p) => { phaseRef.current = p; setPhaseState(p); }, []);
   const { activeWorkout } = useWorkout();
@@ -94,7 +95,7 @@ export function RepSensorProvider({ children }) {
         if (n !== liveRef.current) { liveRef.current = n; setLiveCount(n); }
         // The set is over when the sensor goes quiet, not when the user
         // eventually taps the set complete — that tap is what this fixes.
-        if (counter.current.setEnded(Date.now())) setPhase('done');
+        if (counter.current.setEnded(Date.now())) { doneAt.current = Date.now(); setPhase('done'); }
       }
     }
     listeners.current.forEach((fn) => fn(samples, bytes));
@@ -168,7 +169,7 @@ export function RepSensorProvider({ children }) {
   // Read the counter's live internals without re-rendering at 50 Hz — the trace
   // paints from a rAF loop and pulls, rather than being pushed state.
   const peek = useCallback(() => (counter.current
-    ? { count: counter.current.count, marks: counter.current.marks, trace: counter.current.trace }
+    ? { count: counter.current.count, marks: counter.current.marks, trace: counter.current.trace, quiet: counter.current.quietFor(Date.now()), doneAt: doneAt.current }
     : null), []);
 
   const cancelSet = useCallback(() => {

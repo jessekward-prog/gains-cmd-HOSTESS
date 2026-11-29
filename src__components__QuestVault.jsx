@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import useBackHandler from '../hooks/useBackHandler';
+import { Window } from './Modal';
 import useQuest, { VAULT_START } from '../hooks/useQuest';
 import useQuestArt, { saveArt, resetArt } from '../hooks/useQuestArt';
 import { useWorkout } from '../context/WorkoutContext';
@@ -105,7 +104,7 @@ function useThumbs(ids, art) {
  * inspect it, "Use this card" to make it your hero card, or Customise it —
  * one customise per copy you own, and what it can change rises with rarity.
  */
-export default function QuestVault({ onClose, autoOpen = false }) {
+export default function QuestVault({ onClose, onCloseAll, autoOpen = false }) {
   const { prof, vault } = useQuest();
   const { saveQuest } = useWorkout();
   const { showToast } = useToast();
@@ -117,10 +116,7 @@ export default function QuestVault({ onClose, autoOpen = false }) {
   const [rev, setRev] = useState(null);
   const [forge, setForge] = useState(null);
   const fileRef = useRef(null);
-  useBackHandler(!ins && !rev && !forge, onClose);
-  useBackHandler(!!ins && !forge, () => setIns(null));
-  useBackHandler(!!rev, () => setRev(null));
-  useBackHandler(!!forge, () => setForge(null));
+  const closeAll = onCloseAll || onClose; // ✕ leaves the vault and whatever opened it
 
   const owned = (id) => !!vault.owned[id];
   const ownedIds = CARDS.filter((c) => owned(c.id)).map((c) => c.id);
@@ -196,13 +192,13 @@ export default function QuestVault({ onClose, autoOpen = false }) {
   const packs = prof.packs || 0;
   const lockTag = (k) => <span style={{ marginLeft: 6, font: `500 8px ${MONO}`, letterSpacing: '.12em', color: '#666' }}>· {RIGHTS_LABEL[k]}</span>;
 
-  return createPortal(
-    <div className="fixed inset-0 z-[220] overflow-y-auto flex justify-center items-start" style={{ background: '#050505', color: '#f0f0f0', fontFamily: DISPLAY }}>
-      <div className="w-full flex flex-col gap-2.5" style={{ maxWidth: 480, padding: 'calc(16px + env(safe-area-inset-top, 0px)) 14px 32px' }}>
+  const win = { navColor: '#999', panelStyle: { background: '#050505', color: '#f0f0f0', fontFamily: DISPLAY, boxShadow: '0 24px 80px rgba(0,0,0,.7), inset 0 0 0 1px #222' } };
+  return (<>
+    <Window title="CARD VAULT" onClose={closeAll} onBack={onClose} z={220} width={480} {...win}>
+      <div className="w-full flex flex-col gap-2.5" style={{ padding: '4px 14px 24px' }}>
         <div className="flex justify-between items-end gap-3" style={{ padding: '0 6px' }}>
           <div>
-            <button onClick={onClose} style={{ font: `500 10px ${MONO}`, letterSpacing: '.14em', color: '#666' }}>‹ BACK TO HERO CARD</button>
-            <div style={{ marginTop: 4, fontSize: 30, fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1 }}>Card Vault</div>
+            <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1 }}>Card Vault</div>
           </div>
           <div className="text-right">
             <div style={{ font: `500 24px ${MONO}`, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{ownedIds.length}/{N}</div>
@@ -278,10 +274,11 @@ export default function QuestVault({ onClose, autoOpen = false }) {
           {!list.length && <div className="text-center" style={{ padding: 24, font: `400 12px ${MONO}`, color: '#666' }}>None yet — open a pack.</div>}
         </div>
       </div>
+    </Window>
 
       {ic && !forge && (
-        <div onClick={() => setIns(null)} className="fixed inset-0 z-[230] overflow-y-auto flex justify-center items-start" style={{ background: '#050505', padding: '28px 18px' }}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full flex flex-col gap-3.5" style={{ maxWidth: 330 }}>
+        <Window title={`CARD #${ic.num}`} onBack={() => setIns(null)} onClose={closeAll} z={230} width={366} {...win}>
+          <div className="w-full flex flex-col gap-3.5 mx-auto" style={{ maxWidth: 330, padding: '4px 18px 22px' }}>
             <div style={{ padding: 3, borderRadius: 20, background: io ? frameOf(ic, tick) : '#2a2a2a', boxShadow: `0 0 48px ${io ? glowOf(ic) : 'transparent'}` }}>
               <div className="relative overflow-hidden" style={{ aspectRatio: '5 / 7', borderRadius: 17, background: '#0b0b0b' }}>
                 {io ? (
@@ -317,11 +314,12 @@ export default function QuestVault({ onClose, autoOpen = false }) {
               <button onClick={() => step(1)} aria-label="Next card" style={{ width: 56, height: 48, borderRadius: 16, background: '#0e0e0e', font: `500 20px ${MONO}` }}>›</button>
             </div>
           </div>
-        </div>
+        </Window>
       )}
 
       {rc && (
-        <div onClick={() => rev.spin && setRev((v) => ({ ...v, skip: true }))} className="fixed inset-0 z-[240] overflow-y-auto overflow-x-hidden flex flex-col items-center justify-center gap-[18px]" style={{ background: '#050505', padding: '24px 18px' }}>
+        <Window title="CARD PACK" onBack={() => setRev(null)} onClose={closeAll} z={240} width={400} {...win}>
+        <div onClick={() => rev.spin && setRev((v) => ({ ...v, skip: true }))} className="flex flex-col items-center justify-center gap-[18px]" style={{ padding: '8px 18px 24px', minHeight: 460 }}>
           {rev.spin ? (
             <>
               <div style={{ font: `600 11px ${MONO}`, letterSpacing: '.2em', color: '#ff2222' }}>OPENING PACK</div>
@@ -358,11 +356,12 @@ export default function QuestVault({ onClose, autoOpen = false }) {
           </div>
           </>)}
         </div>
+        </Window>
       )}
 
       {forge && (
-        <div onClick={() => setForge(null)} className="fixed inset-0 z-[250] overflow-y-auto flex justify-center items-start" style={{ background: '#050505', padding: '24px 14px' }}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full flex flex-col gap-4" style={{ maxWidth: 400, background: '#0e0e0e', borderRadius: 28, padding: 18 }}>
+        <Window title="CUSTOMISE" onBack={() => setForge(null)} onClose={closeAll} z={250} width={420} navColor="#999" panelStyle={{ ...win.panelStyle, background: '#0e0e0e' }}>
+          <div className="w-full flex flex-col gap-4" style={{ padding: '4px 18px 18px' }}>
             <div>
               <div style={{ font: `600 11px ${MONO}`, letterSpacing: '.16em', color: '#ff2222' }}>CUSTOMISE · {editsLeft(vault, forge.slot)} LEFT</div>
               <div style={{ marginTop: 3, fontSize: 20, fontWeight: 800, letterSpacing: '-0.03em' }}>Card #{fc.num}</div>
@@ -414,9 +413,7 @@ export default function QuestVault({ onClose, autoOpen = false }) {
               <button onClick={saveForge} style={{ flex: 2, height: 56, borderRadius: 18, background: '#ff2222', color: '#fff', fontWeight: 800, fontSize: 15 }}>Save · use 1 customise</button>
             </div>
           </div>
-        </div>
+        </Window>
       )}
-    </div>,
-    document.body,
-  );
+  </>);
 }
