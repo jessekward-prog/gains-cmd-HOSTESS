@@ -4,6 +4,7 @@
 import { revealing } from '../../lib/reveal';
 
 const jobs = new Map();
+const waiting = new Map(); // key -> Set of fns to call once that bake lands
 
 export const keyOf = (theme, id, boss) => `${theme}:${id}:${boss ? 'boss' : 'mon'}`;
 
@@ -27,6 +28,8 @@ export function requestGround(theme, renderer, boss) {
       if (r.done) {
         job.baked = r.value;
         console.debug('[ground]', key, 'baked in', Math.round(performance.now() - job.t0), 'ms over', job.chunks, 'chunks');
+        waiting.get(key)?.forEach((fn) => fn());
+        waiting.delete(key);
         return;
       }
     } while (deadline.timeRemaining() >= 2 && performance.now() - start < 6);
@@ -37,3 +40,10 @@ export function requestGround(theme, renderer, boss) {
 }
 
 export const peekGround = (key) => jobs.get(key)?.baked || null;
+
+/** fn() once `key`'s bake lands (not called if it already has). Returns an unsubscribe. */
+export function onGround(key, fn) {
+  if (!waiting.has(key)) waiting.set(key, new Set());
+  waiting.get(key).add(fn);
+  return () => waiting.get(key)?.delete(fn);
+}

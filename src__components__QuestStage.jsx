@@ -9,7 +9,7 @@ import { BASE, headFont } from '../lib/questSkins';
 import { useTheme } from '../context/ThemeContext';
 import BattleGround from '../quest/ground/BattleGround';
 import { getGround } from '../quest/ground/registry';
-import { requestGround, peekGround, keyOf } from '../quest/ground/cache';
+import { requestGround, peekGround, onGround, keyOf } from '../quest/ground/cache';
 import { hexToRGB } from '../quest/ground/blit';
 import { MINI_CARD_W } from '../lib/fit';
 
@@ -405,8 +405,14 @@ export default function QuestStage({ phase, start = 0, aura = null, monster, hit
   // `ground` had become null — and the markup below reads ground.cover. That null
   // dereference crashed the whole stage when you started intervals. groundOn now
   // requires `ground` itself, so it can never be true without one.
+  //
+  // One exception: a battle that began before its bake landed (a slow phone, or
+  // the first fight of a quest) switches the ground on when it lands, instead of
+  // fighting the whole battle on a blank backdrop.
   const latch = useRef({ start: null, on: false });
-  if (isBattle && ground && latch.current.start !== start) latch.current = { start, on: !!peekGround(gKey) };
+  const [, groundLanded] = useState(0);
+  useEffect(() => (gKey && !peekGround(gKey) ? onGround(gKey, () => groundLanded((n) => n + 1)) : undefined), [gKey]);
+  if (isBattle && ground && (latch.current.start !== start || (!latch.current.on && peekGround(gKey)))) latch.current = { start, on: !!peekGround(gKey) };
   if (!isBattle || !ground) latch.current = { start: null, on: false };
   const groundOn = !!ground && isBattle && latch.current.on;
 
