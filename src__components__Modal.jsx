@@ -5,18 +5,18 @@ import useBackHandler from '../hooks/useBackHandler';
 import { useHaptics } from '../hooks/useHaptics';
 
 const MONO = 'var(--font-mono)';
-const NAV_BTN = 'w-11 h-11 flex-shrink-0 rounded-[14px] flex items-center justify-center active:scale-90 transition-transform';
+const NAV_BTN = 'win-btn w-11 h-11 flex-shrink-0 flex items-center justify-center active:scale-90 transition-transform';
 
 /** The ‹ back and ✕ close pair every popup carries. ‹ steps back one level, ✕ leaves entirely. */
-export function WindowNav({ title, onBack, onClose, locked = false, color = 'var(--color-text-tertiary)' }) {
+export function WindowNav({ title, onBack, onClose, locked = false, color = 'var(--color-text-secondary)' }) {
   const haptics = useHaptics();
   const tap = (fn) => () => { haptics.tap(); fn(); };
   const hide = locked ? { visibility: 'hidden' } : null; // keeps the row's height, so nothing jumps when they appear
   return (
     <div className="flex items-center gap-1 flex-shrink-0" style={{ color }}>
-      <button type="button" onClick={tap(onBack || onClose)} aria-label="Back" disabled={locked} className={NAV_BTN} style={{ marginLeft: -8, font: `400 30px ${MONO}`, lineHeight: 1, ...hide }}>‹</button>
+      <button type="button" onClick={tap(onBack || onClose)} aria-label="Back" disabled={locked} className={NAV_BTN} style={{ marginLeft: -4, font: `400 30px ${MONO}`, lineHeight: 1, paddingBottom: 3, ...hide }}>‹</button>
       <span className="flex-1 min-w-0 truncate text-center" style={{ font: `500 10px ${MONO}`, letterSpacing: '.16em' }}>{title}</span>
-      <button type="button" onClick={tap(onClose)} aria-label="Close" disabled={locked} className={NAV_BTN} style={{ marginRight: -8, font: `400 20px ${MONO}`, ...hide }}>✕</button>
+      <button type="button" onClick={tap(onClose)} aria-label="Close" disabled={locked} className={NAV_BTN} style={{ marginRight: -4, font: `400 20px ${MONO}`, ...hide }}>✕</button>
     </div>
   );
 }
@@ -80,7 +80,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'max-
                   whileTap={{ scale: 0.9 }}
                   onClick={onClose}
                   aria-label="Back"
-                  className="tap-target flex items-center justify-center text-text-tertiary hover:text-text-primary text-2xl -ml-2"
+                  className="win-btn w-11 h-11 flex-shrink-0 flex items-center justify-center text-text-secondary hover:text-text-primary text-2xl -ml-1"
                 >
                   ‹
                 </motion.button>
@@ -89,7 +89,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'max-
                   aria-label="Close"
                   whileTap={{ scale: 0.9 }}
                   onClick={onClose}
-                  className="tap-target flex items-center justify-center text-text-tertiary hover:text-text-primary text-xl"
+                  className="win-btn w-11 h-11 flex-shrink-0 flex items-center justify-center text-text-secondary hover:text-text-primary text-xl"
                 >
                   ✕
                 </motion.button>
