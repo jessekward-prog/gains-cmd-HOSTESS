@@ -6,6 +6,8 @@ import { pageVariants } from '../lib/variants';
 import * as api from '../lib/api';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ExportForAI from '../components/ExportForAI';
+
 
 marked.use({ gfm: true, breaks: true });
 
@@ -116,6 +118,8 @@ export default function CoachPage() {
           </button>
         )}
       </div>
+
+      <div className="px-4 flex-shrink-0"><ExportForAI /></div>
 
       {/* Messages */}
       <div
