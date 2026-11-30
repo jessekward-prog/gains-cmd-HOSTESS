@@ -770,9 +770,32 @@ function RenameModal({ open, onClose, currentName, onSave }) {
   );
 }
 
+// ── Machine settings: seat, pin, pad, handle… remembered per exercise name ─
+function SetupModal({ name, value, onSave, onClose }) {
+  const [val, setVal] = useState(value);
+  const save = (t) => { onSave(t); onClose(); };
+  return (
+    <Modal open onClose={onClose} title="Machine settings">
+      <div className="p-4 flex flex-col gap-3">
+        <div className="text-text-secondary text-sm truncate">{name}</div>
+        <input type="text" autoFocus value={val} maxLength={160} onChange={(e) => setVal(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && save(val)} placeholder="e.g. seat 4, pin 7, pad 2"
+          className="bg-bg-0 border border-bg-3 rounded-xl px-3 py-3 text-base text-text-primary outline-none focus:border-accent/60" />
+        <p className="text-text-tertiary" style={{ font: `400 10px/1.5 ${MONO}` }}>Shows on this exercise every time, before your first set. Same for every workout that uses it.</p>
+        <div className="flex gap-2">
+          {value && <button onClick={() => save('')} className="h-12 px-4 rounded-2xl bg-bg-2 text-error font-bold text-sm">Clear</button>}
+          <button onClick={() => save(val)} className="flex-1 h-12 rounded-2xl bg-accent font-extrabold text-[15px]" style={{ color: 'var(--color-on-accent)' }}>Save</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ── Edit sheet: the per-exercise tools Classic shows as a button row ─
 function EditSheet({ open, onClose, ex, ei, exercises, handlers, onAddExercise }) {
   const [modal, setModal] = useState(null);
+  const { settings: es, saveExerciseSetup } = useWorkout();
+  const setupNow = ex ? es?.exerciseSetup?.[ex.name] || '' : '';
   const pick = (m) => { onClose(); setModal(m); };
   const normal = (ex?.sets || []).filter((s) => s.type !== 'drop').length;
   const rows = [
@@ -788,6 +811,7 @@ function EditSheet({ open, onClose, ex, ei, exercises, handlers, onAddExercise }
     ['Special sets', () => pick('special')],
     ['Swap exercise', () => pick('swap')],
     ['Rename exercise', () => pick('rename')],
+    [setupNow ? `Machine settings · ${setupNow}` : 'Machine settings (seat, pin…)', () => pick('setup')],
     ['Notes', () => pick('notes')],
     ['+ Add exercise to workout', () => { onClose(); onAddExercise(); }],
   ];
@@ -819,6 +843,10 @@ function EditSheet({ open, onClose, ex, ei, exercises, handlers, onAddExercise }
           <RenameModal open={modal === 'rename'} onClose={() => setModal(null)} currentName={ex.name}
             onSave={(n) => handlers.onRename(ei, n)} />
           <ExerciseInfo open={modal === 'info'} onClose={() => setModal(null)} name={ex.name} />
+          {modal === 'setup' && (
+            <SetupModal name={ex.name} value={setupNow} onClose={() => setModal(null)}
+              onSave={(t) => saveExerciseSetup(ex.name, t).catch(() => {})} />
+          )}
           <Modal open={modal === 'notes'} onClose={() => setModal(null)} title="Notes">
             <div className="p-3">
               <ExerciseNotes exerciseName={ex.name} exerciseTarget={`${ex.sets.length} sets × ${ex.targetReps || ex.repRange} reps`} onClose={() => setModal(null)} />
@@ -1531,6 +1559,9 @@ export default function FocusWorkout({
     : kind === 'timed' ? `${ex.sets.length} × ${mmss(fs?.timedSec || 60)} · countdown per set, rest between`
     : fs?.auto ? `Auto ${fs.auto.d > 0 ? 'up' : 'down'} ${fmtW(Math.abs(fs.auto.d))} kg · ${fs.auto.why}`
     : st?.lw != null ? `Last ${fmtW(st.lw)} × ${st.lr}${st.rangeBest != null ? ` · best ${fmtW(st.rangeBest)} × ${st.rangeBestReps}` : ''}` : 'First time — this sets your baseline';
+  // Machine settings for this exercise (⋯ → Machine settings), first on the info line.
+  const wsSetup = useWorkout().settings?.exerciseSetup;
+  const setupText = roundMode ? null : wsSetup?.[ex.name] || null;
   const finishedBtn = ex.sets[chainEnd].completed;
   const cardName = roundMode ? block.indices.map((i) => exercises[i].name).join(' + ') : ex.name;
   const tagColor = TAGS[kind]?.[1] || 'var(--color-accent)';
@@ -1896,7 +1927,7 @@ export default function FocusWorkout({
               </div>
             )}
             <div key={`meta-${swapN}`} className={`mt-1.5 g-meta${quest ? ' truncate' : ''}`} style={fadeIn}>
-              {quest ? `${isBossBlock ? 'Weekly boss · one set to failure' : `${ci + 1}/${blocks.length} · ${kind === 'interval' ? 'interval' : kind === 'timed' ? `${mmss(fs?.timedSec || 60)} timed` : `${String(ex.targetReps).replace('-', '–')} reps`}`}${ex.restSeconds ? ` · ${restLabel(ex.restSeconds)}` : ''} · ${lastLine[0].toLowerCase()}${lastLine.slice(1)}` : lastLine}
+              {setupText ? `⚙ ${setupText} · ` : ''}{quest ? `${isBossBlock ? 'Weekly boss · one set to failure' : `${ci + 1}/${blocks.length} · ${kind === 'interval' ? 'interval' : kind === 'timed' ? `${mmss(fs?.timedSec || 60)} timed` : `${String(ex.targetReps).replace('-', '–')} reps`}`}${ex.restSeconds ? ` · ${restLabel(ex.restSeconds)}` : ''} · ${lastLine[0].toLowerCase()}${lastLine.slice(1)}` : lastLine}
             </div>
 
             {!dense && kind !== 'interval' && (

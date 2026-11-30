@@ -338,7 +338,7 @@ app.put('/api/lm', adminOrSync, async (req, res) => {
 app.get('/api/settings', requireAuth, async (req, res) => {
   try {
     const settings = await db.getSettings(req.user.id);
-    res.json({ success: true, theme: { appName: settings.app_name, icon: settings.icon, mode: settings.theme_mode, color: settings.theme_color }, aggressionSettings: settings.aggression_settings, appearance: settings.appearance || null, appearanceBeta: settings.appearance_beta || null, exerciseLinks: settings.exercise_links || {}, quest: settings.quest || null });
+    res.json({ success: true, theme: { appName: settings.app_name, icon: settings.icon, mode: settings.theme_mode, color: settings.theme_color }, aggressionSettings: settings.aggression_settings, appearance: settings.appearance || null, appearanceBeta: settings.appearance_beta || null, exerciseLinks: settings.exercise_links || {}, exerciseSetup: settings.exercise_setup || {}, quest: settings.quest || null });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -589,6 +589,24 @@ app.post('/api/exercise-links', requireAuth, async (req, res) => {
       return badRequest(res, 'links {name: id} required');
     }
     await db.updateExerciseLinks(req.user.id, links);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Machine settings per exercise name (seat, pin, pad…), shown on the exercise
+// card next time. The whole map is saved each time; '' removes a name.
+app.post('/api/exercise-setup', requireAuth, async (req, res) => {
+  try {
+    const { setup } = req.body || {};
+    if (!setup || typeof setup !== 'object' || Array.isArray(setup)
+      || !Object.entries(setup).every(([k, v]) => k && k.length <= 120 && typeof v === 'string' && v.length <= 160)
+      || Object.keys(setup).length > 500) {
+      return badRequest(res, 'setup {name: text} required (text up to 160 characters)');
+    }
+    const clean = Object.fromEntries(Object.entries(setup).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+    await db.updateExerciseSetup(req.user.id, clean);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });

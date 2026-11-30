@@ -455,6 +455,17 @@ export function WorkoutProvider({ children }) {
     await api.saveExerciseLinks(links);
   }, []);
 
+  // Machine settings per exercise name ("seat 4, pin 7"); '' clears one.
+  const setupRef = useRef({});
+  setupRef.current = settings?.exerciseSetup || {};
+  const saveExerciseSetup = useCallback(async (name, text) => {
+    const next = { ...setupRef.current };
+    if (String(text || '').trim()) next[name] = String(text).trim().slice(0, 160); else delete next[name];
+    setupRef.current = next;
+    setSettings((s) => ({ ...s, exerciseSetup: next }));
+    await api.saveExerciseSetup(next);
+  }, []);
+
   // Quest Mode state { profile, vault }, saved whole. `fn` gets the current
   // value (ref, so chained saves build on each other) and returns the next.
   const questRef = useRef(null);
@@ -494,6 +505,7 @@ export function WorkoutProvider({ children }) {
         reloadHistory,
         reloadSettings,
         saveExerciseLinks,
+        saveExerciseSetup,
         saveQuest,
         loadAll,
       }}

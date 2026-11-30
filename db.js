@@ -230,6 +230,8 @@ async function initializeTables() {
     // links and quest progress; the classic app never reads these.
     await client.query('ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS appearance_beta JSONB');
     await client.query('ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS exercise_links JSONB');
+    // Machine settings per exercise name: { "Leg Press": "seat 4, pin 7" }
+    await client.query('ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS exercise_setup JSONB');
     await client.query('ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS quest JSONB');
     await client.query('ALTER TABLE workout_history ADD COLUMN IF NOT EXISTS chronicle TEXT');
     // Alpha rep-tracker traces: a set's motion plus the rep count the user
@@ -471,7 +473,7 @@ async function deleteWorkoutById(userId, workoutId) {
 // Settings functions
 async function getSettings(userId) {
   const result = await pool.query(
-    'SELECT app_name, icon, theme_mode, theme_color, aggression_settings, appearance, appearance_beta, exercise_links, quest FROM user_settings WHERE user_id = $1',
+    'SELECT app_name, icon, theme_mode, theme_color, aggression_settings, appearance, appearance_beta, exercise_links, exercise_setup, quest FROM user_settings WHERE user_id = $1',
     [userId]
   );
   
@@ -519,6 +521,13 @@ async function getWorkoutById(userId, workoutId) {
 
 async function setChronicle(userId, workoutId, text) {
   await pool.query('UPDATE workout_history SET chronicle = $1 WHERE user_id = $2 AND id = $3', [text, userId, workoutId]);
+}
+
+async function updateExerciseSetup(userId, setup) {
+  await pool.query(
+    'UPDATE user_settings SET exercise_setup = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
+    [JSON.stringify(setup), userId]
+  );
 }
 
 async function updateExerciseLinks(userId, links) {
@@ -707,6 +716,7 @@ module.exports = {
   getWorkoutById,
   setChronicle,
   updateExerciseLinks,
+  updateExerciseSetup,
   updateQuest,
   getQuestArt,
   setQuestArt,

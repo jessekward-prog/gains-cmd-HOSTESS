@@ -50,6 +50,7 @@ export const register = (email, password, username) => api.post('/auth/register'
 export const resetPassword = (email, recoveryPhrase, newPassword) =>
   api.post('/auth/reset-password', { email, recoveryPhrase, newPassword });
 export const saveExerciseLinks = (links) => api.post('/api/exercise-links', { links });
+export const saveExerciseSetup = (setup) => api.post('/api/exercise-setup', { setup });
 export const suggestExerciseLinks = (items) => api.post('/api/exercise-links/suggest', { items });
 export const saveQuest = (quest) => api.post('/api/quest', { quest });
 export const getQuestArt = () => api.get('/api/quest/art');
