@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWorkout } from '../context/WorkoutContext';
 import { useToast } from '../context/ToastContext';
@@ -8,15 +8,16 @@ import Modal from '../components/Modal';
 import useBackHandler from '../hooks/useBackHandler';
 import ThinkingDots from './ThinkingDots';
 import * as api from '../lib/api';
+import { buildProgram } from '../lib/progbuild';
+import { restLabel } from '../lib/focus';
 
-const STEPS = ['Name', 'Schedule', 'Equipment', 'Details', 'AI Chat'];
+const STEPS = ['Name', 'Schedule', 'Equipment', 'Details', 'Preview'];
 
 export default function WizardModal({ open, onClose }) {
-  const { reloadPrograms } = useWorkout();
+  const { reloadPrograms, reloadSettings, settings } = useWorkout();
   const { showToast } = useToast();
   const [step, setStep] = useState(0);
   const [generating, setGenerating] = useState(false);
-  const chatRef = useRef(null);
 
   // Form state
   const [name, setName] = useState('');
@@ -35,100 +36,39 @@ export default function WizardModal({ open, onClose }) {
   const [restTime, setRestTime] = useState('medium');
   const [avoidExercises, setAvoidExercises] = useState('');
   const [preferredExercises, setPreferredExercises] = useState('');
-  const [additionalNotes, setAdditionalNotes] = useState('');
 
   // Chat state
-  const [chatHistory, setChatHistory] = useState([]);
-  const [chatInput, setChatInput] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
+  const [seed, setSeed] = useState(0); // Shuffle: other picks from the same pools
 
-  const buildSummary = useCallback(() => {
-    const eqList = Object.entries(equipment).filter(([, v]) => v).map(([k]) => k);
-    let summary = `Program: ${name}\nSplit: ${split}\nFrequency: ${days} days/week\nDuration: ${duration} min/session\nEquipment: ${eqList.join(', ')}\nGoal: ${goal}\nRep Range: ${repRange}\nExperience: ${experience}`;
-    summary += `\nTraining Preference: ${trainingPref}\nIntensity: ${intensity}\nCardio: ${cardio}`;
-    summary += `\nSets per Exercise: ${setsPerExercise}\nRest Time: ${restTime}`;
-    if (avoidExercises.trim()) summary += `\nExercises to Avoid: ${avoidExercises}`;
-    if (preferredExercises.trim()) summary += `\nPreferred Exercises: ${preferredExercises}`;
-    if (additionalNotes.trim()) summary += `\nAdditional Notes: ${additionalNotes}`;
-    return summary;
-  }, [name, split, days, duration, equipment, goal, repRange, experience, trainingPref, intensity, cardio, setsPerExercise, restTime, avoidExercises, preferredExercises, additionalNotes]);
-
-  useEffect(() => {
-    if (step === 4 && chatHistory.length === 0) initChat();
-  }, [step]); // eslint-disable-line
-
-  useEffect(() => {
-    if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
-  }, [chatHistory]);
-
-  const initChat = async () => {
-    setChatLoading(true);
-    try {
-      const result = await api.wizardInit(buildSummary());
-      if (result.success) {
-        setChatHistory([{ role: 'assistant', content: result.response }]);
-      }
-    } catch {
-      setChatHistory([{ role: 'assistant', content: 'Error initializing. Please try again.' }]);
-    }
-    setChatLoading(false);
-  };
-
-  const sendChat = useCallback(async () => {
-    const msg = chatInput.trim();
-    if (!msg || chatLoading) return;
-    const newHistory = [...chatHistory, { role: 'user', content: msg }];
-    setChatHistory(newHistory);
-    setChatInput('');
-    setChatLoading(true);
-    try {
-      const result = await api.wizardChat(newHistory, buildSummary());
-      if (result.success) {
-        setChatHistory((prev) => [...prev, { role: 'assistant', content: result.response }]);
-      }
-    } catch {
-      setChatHistory((prev) => [...prev, { role: 'assistant', content: 'Error. Please try again.' }]);
-    }
-    setChatLoading(false);
-  }, [chatInput, chatHistory, chatLoading, buildSummary]);
+  // The program is built by rules from the answers (lib/progbuild.js), no AI.
+  const answers = { name, split, days, duration, equipment, repRange, experience, trainingPref, intensity, cardio, setsPerExercise, restTime, avoidExercises, preferredExercises };
+  const preview = step === 4 ? buildProgram(answers, seed) : null;
 
   const handleGenerate = useCallback(async () => {
     if (!name.trim()) return showToast('Enter a program name', 'error');
     setGenerating(true);
     try {
-      const desc = buildSummary() + '\n\nChat conversation:\n' +
-        chatHistory.map((m) => m.role + ': ' + m.content).join('\n');
-
-      const response = await fetch('/api/generate-program', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name, description: desc }),
-      });
-      const data = await response.json();
-
-      if (data.success && data.program) {
-        await api.createProgram(data.program.name, data.program.workouts);
-        await reloadPrograms();
-        showToast('Program created!', 'success');
-        handleClose();
-      } else {
-        showToast(data.error || 'Generation failed', 'error');
-      }
+      const program = buildProgram(answers, seed);
+      await api.createProgram(program.name, program.workouts);
+      // Link the new names to their library entries (muscle map, animations); yours win where set.
+      const mine = settings?.exerciseLinks || {};
+      const links = Object.fromEntries(Object.entries(program.links).filter(([k]) => !(k in mine)));
+      if (Object.keys(links).length) { await api.saveExerciseLinks({ ...mine, ...links }).catch(() => {}); await reloadSettings?.(); }
+      await reloadPrograms();
+      showToast('Program created!', 'success');
+      handleClose();
     } catch (e) {
       showToast('Error: ' + e.message, 'error');
     }
     setGenerating(false);
-  }, [name, chatHistory, buildSummary, reloadPrograms, showToast]);
+  }, [answers, seed, settings, reloadPrograms, reloadSettings, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleClose = useCallback(() => {
     setStep(0);
     setName('');
-    setChatHistory([]);
-    setChatInput('');
+    setSeed(0);
     setAvoidExercises('');
     setPreferredExercises('');
-    setAdditionalNotes('');
     onClose();
   }, [onClose]);
 
@@ -137,12 +77,11 @@ export default function WizardModal({ open, onClose }) {
   // (which happens when step === 0).
   useBackHandler(open, useCallback(() => {
     if (step > 0) {
-      setChatHistory(step === 4 ? [] : chatHistory);
       setStep((s) => s - 1);
       return true;
     }
     return false;
-  }, [step, chatHistory]));
+  }, [step]));
 
   const toggleEquipment = (key) => setEquipment((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -166,7 +105,7 @@ export default function WizardModal({ open, onClose }) {
             >
               <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-accent/10 border border-accent/20">
                 <ThinkingDots className="text-accent" />
-                <span className="text-xs font-mono text-accent">AI is building your program…</span>
+                <span className="text-xs font-mono text-accent">Saving your program…</span>
               </div>
             </motion.div>
           )}
@@ -230,7 +169,7 @@ export default function WizardModal({ open, onClose }) {
           {/* Step 4: Details (expanded with all legacy fields) */}
           {step === 3 && (
             <motion.div key="s4" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="flex flex-col gap-3 max-h-[55vh] overflow-y-auto pr-1">
-              <Select label="Primary Goal" value={goal} onChange={setGoal}>
+              <Select label="Primary Goal" value={goal} onChange={(v) => { setGoal(v); setRepRange({ strength: 'strength', hypertrophy: 'hypertrophy', endurance: 'endurance', athletic: 'mixed' }[v] || repRange); }}>
                 <option value="hypertrophy">Muscle Growth (Hypertrophy)</option>
                 <option value="strength">Strength</option>
                 <option value="endurance">Muscular Endurance</option>
@@ -284,53 +223,43 @@ export default function WizardModal({ open, onClose }) {
                 <input type="text" value={preferredExercises} onChange={(e) => setPreferredExercises(e.target.value)} placeholder="e.g. Incline bench, RDL"
                   className="w-full bg-bg-0 border border-border rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-muted outline-none" />
               </div>
-              <div>
-                <label className="text-xs font-mono text-text-tertiary mb-1 block">Additional Notes</label>
-                <textarea value={additionalNotes} onChange={(e) => setAdditionalNotes(e.target.value)} placeholder="Any injuries, preferences, or goals..."
-                  rows={2} className="w-full bg-bg-0 border border-border rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-muted outline-none resize-none" />
-              </div>
+
             </motion.div>
           )}
 
-          {/* Step 5: AI Chat */}
-          {step === 4 && (
-            <motion.div key="s5" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="flex flex-col" style={{ height: '50vh' }}>
-              <div ref={chatRef} className="flex-1 overflow-y-auto mb-3 space-y-3">
-                {chatHistory.map((msg, i) => (
-                  <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[85%] px-3 py-2.5 rounded-2xl text-sm leading-relaxed ${
-                      msg.role === 'user' ? 'bg-accent text-white rounded-br-md' : 'bg-bg-2 text-text-primary border border-border rounded-bl-md'
-                    }`}>{msg.content}</div>
-                  </div>
-                ))}
-                {chatLoading && (
-                  <div className="flex justify-start">
-                    <div className="bg-bg-2 border border-border rounded-2xl rounded-bl-md px-4 py-3 text-text-tertiary flex items-center gap-2">
-                      <ThinkingDots />
+          {/* Step 5: Preview */}
+          {step === 4 && preview && (
+            <motion.div key="s5" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="flex flex-col gap-3 max-h-[55vh] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-semibold text-lg text-text-primary">{preview.name}</h3>
+                <button type="button" onClick={() => setSeed((n) => n + 1)} className="px-3 h-9 rounded-xl bg-bg-2 text-sm font-semibold">↻ Shuffle</button>
+              </div>
+              <p className="text-xs font-mono text-text-tertiary -mt-1">Built from your answers. Shuffle for other picks; you can edit everything after it's created.</p>
+              {preview.workouts.map((w) => (
+                <div key={w.name} className="rounded-xl bg-bg-2 p-3">
+                  <div className="font-semibold text-sm mb-1.5">{w.name}</div>
+                  {w.exercises.map((e) => (
+                    <div key={e.name} className="flex justify-between gap-3 text-xs font-mono py-0.5">
+                      <span className="text-text-primary truncate">{e.name}</span>
+                      <span className="text-text-tertiary flex-shrink-0">{e.type === 'cardio' ? `${Math.round(e.targetDurationSec / 60)} min` : `${e.sets} × ${e.repRange} · ${restLabel(e.restSeconds)}`}</span>
                     </div>
-                  </div>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && sendChat()} placeholder="Ask about equipment, swaps..."
-                  className="flex-1 bg-bg-0 border border-border rounded-xl px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted outline-none" />
-                <Button variant="primary" onClick={sendChat} disabled={chatLoading}>Send</Button>
-              </div>
+                  ))}
+                </div>
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Navigation */}
         <div className="flex gap-2 mt-6">
-          {step > 0 && <Button variant="ghost" onClick={() => { setChatHistory(step === 4 ? [] : chatHistory); setStep((s) => s - 1); }} className="flex-1">Back</Button>}
+          {step > 0 && <Button variant="ghost" onClick={() => setStep((s) => s - 1)} className="flex-1">Back</Button>}
           {step < 4 && (
             <Button variant="primary" onClick={() => { if (step === 0 && !name.trim()) return showToast('Enter a name', 'error'); setStep((s) => s + 1); }}
               className={step > 0 ? 'flex-[2]' : 'flex-1'}>Next</Button>
           )}
           {step === 4 && (
             <Button variant="primary" onClick={handleGenerate} disabled={generating} className="flex-[2]">
-              {generating ? <span className="flex items-center justify-center gap-2">Generating <ThinkingDots /></span> : 'Generate Program'}
+              {generating ? <span className="flex items-center justify-center gap-2">Saving <ThinkingDots /></span> : 'Create Program'}
             </Button>
           )}
         </div>

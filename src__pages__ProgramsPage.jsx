@@ -25,6 +25,10 @@ import WaveBackground from '../components/WaveBackground';
 import useRepStartPrompt from '../components/RepStartPrompt';
 import { aggressionOf } from '../lib/levelup';
 import { autoCapable, autoOn, setAutoWeight } from '../lib/autofail';
+import useCatalog from '../hooks/useCatalog';
+import { guess } from '../lib/catalog';
+import { remix, FOCUS } from '../lib/remix';
+
 
 const MONO = 'var(--font-mono)';
 
@@ -774,6 +778,7 @@ function CreateExerciseCard({ exercise, index, allExercises, onChange, onRemove,
    ══════════════════════════════════════════════════════════════════════════ */
 export default function ProgramsPage({ onNavigate }) {
   const { programs, startWorkout, reloadPrograms, activeWorkout, workoutHistory, settings } = useWorkout();
+  const cat = useCatalog();
   const agg = aggressionOf(settings);
   const { user } = useAuth();
   const { showToast, showCenterModal } = useToast();
@@ -786,12 +791,11 @@ export default function ProgramsPage({ onNavigate }) {
   const [renamingWorkout, setRenamingWorkout] = useState(null);
   const [expandedWorkouts, setExpandedWorkouts] = useState(new Set());
 
-  // AI Remix state
+  // Remix state (lib/remix.js: by rules, no AI). remixInstruction holds the focus id or the minutes.
   const [remixTarget, setRemixTarget] = useState(null); // { workout, index }
   const [autoSheet, setAutoSheet] = useState(null); // { workout, index } — per-exercise Auto weight
   const [remixInstruction, setRemixInstruction] = useState('');
-  const [remixMode, setRemixMode] = useState('trim'); // 'trim' | 'swap' | 'edit'
-  const [remixLoading, setRemixLoading] = useState(false);
+  const [remixMode, setRemixMode] = useState('trim'); // 'trim' | 'swap' | 'shorten'
   const [remixResult, setRemixResult] = useState(null); // { exercises, changeDescription }
   const [remixName, setRemixName] = useState('');
 
@@ -952,30 +956,17 @@ export default function ProgramsPage({ onNavigate }) {
     setRemixName('');
   }, []);
 
-  const handleRemix = useCallback(async () => {
-    if (!remixInstruction.trim() || !remixTarget) return;
-    setRemixLoading(true);
-    setRemixResult(null);
-    try {
-      const result = await api.remixWorkout(remixTarget.workout, remixInstruction.trim(), remixMode);
-      if (result.success && Array.isArray(result.exercises)) {
-        setRemixResult({ exercises: result.exercises, changeDescription: result.changeDescription || '' });
-        // Pre-fill name based on the original workout
-        const baseName = (remixTarget.workout.variationOf || remixTarget.workout.name)
-          .replace(/\s*\(Variation\s*\d+\)\s*$/i, '').trim();
-        // The instruction itself made unreadable names; use the AI's short label.
-        const label = result.shortLabel || remixInstruction.trim().slice(0, 30);
-        setRemixName(baseName + ' — ' + label);
-      } else if (result.success && !Array.isArray(result.exercises)) {
-        showCenterModal('Remix Failed', 'AI returned an unexpected format. Please try again.', 'error');
-      } else {
-        showCenterModal('Remix Failed', result.error || 'Unknown error. Please try again.', 'error');
-      }
-    } catch (e) {
-      showCenterModal('Error', e.message, 'error');
-    }
-    setRemixLoading(false);
-  }, [remixInstruction, remixTarget, remixMode, showCenterModal]);
+  const handleRemix = useCallback(() => {
+    if (!remixInstruction || !remixTarget) return;
+    const lib = (n) => (cat ? guess(n, settings?.exerciseLinks || {}, cat) : null);
+    const opt = remixMode === 'shorten' ? { mode: 'shorten', minutes: Number(remixInstruction) } : { mode: remixMode, focus: remixInstruction };
+    const result = remix(remixTarget.workout, opt, lib);
+    if (result.error) { showCenterModal('Nothing to remix', result.error, 'info'); return; }
+    setRemixResult({ exercises: result.exercises, changeDescription: result.changeDescription });
+    const baseName = (remixTarget.workout.variationOf || remixTarget.workout.name)
+      .replace(/\s*\(Variation\s*\d+\)\s*$/i, '').trim();
+    setRemixName(baseName + ' — ' + result.shortLabel);
+  }, [remixInstruction, remixTarget, remixMode, cat, settings, showCenterModal]);
 
   const handleSaveRemix = useCallback(async (saveAsNew) => {
     if (!remixResult || !remixTarget || !selectedProgram || !remixName.trim()) return;
@@ -1206,7 +1197,7 @@ export default function ProgramsPage({ onNavigate }) {
 
 
         <div className="flex gap-2 mt-3">
-          {[['+ Create', () => setShowCreate(true)], ['AI Wizard', () => setShowWizard(true)], ['Import', () => setShowImportModal(true)]].map(([label, fn]) => (
+          {[['+ Create', () => setShowCreate(true)], ['Wizard', () => setShowWizard(true)], ['Import', () => setShowImportModal(true)]].map(([label, fn]) => (
             <button key={label} onClick={fn} className="flex-1 h-[46px] rounded-2xl bg-bg-1 text-text-primary font-semibold text-[13px] active:scale-[.97] transition-transform">{label}</button>
           ))}
         </div>
@@ -1471,90 +1462,49 @@ export default function ProgramsPage({ onNavigate }) {
         })()}
       </Modal>
 
-      {/* ── AI Remix Modal ───────────────────────────────────────────── */}
+      {/* ── Remix Modal ──────────────────────────────────────────────── */}
       <Modal
         open={!!remixTarget}
         onClose={resetRemix}
-        title={remixTarget ? `Remix: ${remixTarget.workout.name}` : 'AI Remix'}
+        title={remixTarget ? `Remix: ${remixTarget.workout.name}` : 'Remix'}
       >
         <div className="p-4 flex flex-col gap-4">
-          <AnimatePresence>
-            {remixLoading && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden"
-              >
-                <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-accent/10 border border-accent/20">
-                  <ThinkingDots className="text-accent" />
-                  <span className="text-xs font-mono text-accent">AI is redesigning your workout…</span>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
           {!remixResult ? (
             <>
-              <p className="text-xs text-text-secondary">Tell the AI what you want to focus on and how it should make room for it.</p>
-
-              <input
-                type="text"
-                placeholder="e.g. I want to focus more on biceps"
-                value={remixInstruction}
-                onChange={e => setRemixInstruction(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && !remixLoading && handleRemix()}
-                className="w-full bg-bg-0 border border-border rounded-lg px-4 py-3 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-accent/50"
-                autoFocus
-              />
+              <div className="flex flex-col gap-2">
+                  <motion.button whileTap={{ scale: 0.98 }} onClick={() => { setRemixMode('trim'); setRemixInstruction(''); }}
+                    className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'trim' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2 hover:border-border-strong'}`}>
+                    <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'trim' ? 'text-accent' : 'text-text-primary'}`}>Move sets to a muscle</div>
+                    <div className="text-[10px] text-text-secondary font-mono leading-relaxed">Keep every exercise. Take sets from the exercises with the most and give them to the muscle you pick.</div>
+                  </motion.button>
+                  <motion.button whileTap={{ scale: 0.98 }} onClick={() => { setRemixMode('swap'); setRemixInstruction(''); }}
+                    className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'swap' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2 hover:border-border-strong'}`}>
+                    <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'swap' ? 'text-accent' : 'text-text-primary'}`}>Swap in a direct exercise</div>
+                    <div className="text-[10px] text-text-secondary font-mono leading-relaxed">Replace up to two exercises that only hit your pick as a helper with ones that target it directly.</div>
+                  </motion.button>
+                  <motion.button whileTap={{ scale: 0.98 }} onClick={() => { setRemixMode('shorten'); setRemixInstruction(''); }}
+                    className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'shorten' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2 hover:border-border-strong'}`}>
+                    <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'shorten' ? 'text-accent' : 'text-text-primary'}`}>Fit it into less time</div>
+                    <div className="text-[10px] text-text-secondary font-mono leading-relaxed">Shorter rest first, then fewer sets, then drop exercises from the end. The first two always stay.</div>
+                  </motion.button>
+              </div>
 
               <div className="flex flex-col gap-2">
-                <div className="text-[10px] font-mono text-text-tertiary uppercase tracking-wider">How to make room</div>
-                <div className="flex flex-col gap-2">
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => setRemixMode('trim')}
-                    className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'trim' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2 hover:border-border-strong'}`}
-                  >
-                    <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'trim' ? 'text-accent' : 'text-text-primary'}`}>
-                      Trim existing exercises
-                    </div>
-                    <div className="text-[10px] text-text-secondary font-mono leading-relaxed">
-                      Keep all exercises. Cut sets from lower-priority ones and add them to your focus muscle group.
-                    </div>
-                  </motion.button>
-
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => setRemixMode('swap')}
-                    className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'swap' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2 hover:border-border-strong'}`}
-                  >
-                    <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'swap' ? 'text-accent' : 'text-text-primary'}`}>
-                      Swap overlapping exercises
-                    </div>
-                    <div className="text-[10px] text-text-secondary font-mono leading-relaxed">
-                      Replace exercises that only hit your focus muscle as a secondary with ones that target it directly.
-                    </div>
-                  </motion.button>
-
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => setRemixMode('edit')}
-                    className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'edit' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2 hover:border-border-strong'}`}
-                  >
-                    <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'edit' ? 'text-accent' : 'text-text-primary'}`}>
-                      Do exactly what I said
-                    </div>
-                    <div className="text-[10px] text-text-secondary font-mono leading-relaxed">
-                      Add, remove or replace exercises as written, e.g. "remove seated row and legs, keep it to 40 minutes".
-                    </div>
-                  </motion.button>
+                <div className="text-[10px] font-mono text-text-tertiary uppercase tracking-wider">{remixMode === 'shorten' ? 'Fit it into' : 'Focus on'}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(remixMode === 'shorten' ? [30, 40, 45, 60].map((m) => [String(m), `${m} min`]) : FOCUS.map((f) => [f.id, f.label])).map(([v, label]) => (
+                    <button key={v} type="button" onClick={() => setRemixInstruction(v)}
+                      className="px-3 h-9 rounded-xl text-sm font-semibold"
+                      style={{ background: remixInstruction === v ? 'var(--color-accent)' : 'var(--color-bg-2)', color: remixInstruction === v ? 'var(--color-on-accent)' : 'var(--color-text-primary)' }}>{label}</button>
+                  ))}
                 </div>
               </div>
+              <p className="text-[10px] font-mono text-text-tertiary">To add or remove exercises yourself, edit the workout.</p>
 
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={resetRemix} className="flex-1">Cancel</Button>
-                <Button variant="primary" onClick={handleRemix} disabled={!remixInstruction.trim() || remixLoading} className="flex-1">
-                  {remixLoading ? <span className="flex items-center justify-center gap-2">Remixing <ThinkingDots /></span> : '✦ Remix'}
+                <Button variant="primary" onClick={handleRemix} disabled={!remixInstruction} className="flex-1">
+                  Remix
                 </Button>
               </div>
             </>
@@ -1717,7 +1667,7 @@ export default function ProgramsPage({ onNavigate }) {
                     { label: '▶  Start Workout', action: () => { setWorkoutMenu(null); handleStartWorkout(workoutMenu.index); }, color: 'text-accent' },
                     { label: `${workoutMenu.workout.favorite ? '★  Remove Favourite' : '☆  Add to Favourites'}`, action: () => { handleToggleFavorite(workoutMenu.index); setWorkoutMenu(null); }, color: workoutMenu.workout.favorite ? 'text-accent' : 'text-text-primary' },
                     { label: (() => { const c = (workoutMenu.workout.exercises || []).filter(autoCapable); return `⟳  Auto weight · ${c.filter((ex) => autoOn(ex, agg)).length}/${c.length}`; })(), action: () => { setAutoSheet({ workout: workoutMenu.workout, index: workoutMenu.index }); setWorkoutMenu(null); }, color: 'text-text-primary' },
-                    { label: '✦  AI Remix', action: () => { setRemixTarget({ workout: workoutMenu.workout, index: workoutMenu.index }); setRemixInstruction(''); setRemixMode('trim'); setRemixResult(null); setWorkoutMenu(null); }, color: 'text-text-primary' },
+                    { label: '✦  Remix', action: () => { setRemixTarget({ workout: workoutMenu.workout, index: workoutMenu.index }); setRemixInstruction(''); setRemixMode('trim'); setRemixResult(null); setWorkoutMenu(null); }, color: 'text-text-primary' },
                     { label: '✎  Rename', action: () => { setRenamingWorkout({ index: workoutMenu.index, value: workoutMenu.workout.name }); setWorkoutMenu(null); }, color: 'text-text-primary' },
                     { label: shareLoading ? '⏳  Generating Code…' : '⇪  Share (get code)', action: () => !shareLoading && handleShareWorkout(workoutMenu.workout), color: 'text-text-primary' },
                     { label: '▾  View Exercises', action: () => { setExpandedWorkouts(prev => { const next = new Set(prev); next.has(workoutMenu.index) ? next.delete(workoutMenu.index) : next.add(workoutMenu.index); return next; }); setWorkoutMenu(null); }, color: 'text-text-primary' },
