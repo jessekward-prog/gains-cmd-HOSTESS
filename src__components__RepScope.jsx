@@ -37,6 +37,9 @@ export default function RepScope() {
   const countingRef = useRef(false);
   peekRef.current = ctx?.peek || null;
   countingRef.current = !!(linked && ctx?.alpha && ctx?.guided && ctx?.phase === 'counting');
+  // Check mode (beta): no rep ticks either, or you could count them.
+  const checkRef = useRef(false);
+  checkRef.current = !!ctx?.auto?.check;
 
   useEffect(() => {
     if (!ctx?.subscribe) return undefined;
@@ -109,7 +112,7 @@ export default function RepScope() {
 
       // A tick where each rep was counted. If these do not line up with the
       // reps you felt, the counter is wrong — which is the whole reason to look.
-      const pk = countingRef.current ? peekRef.current?.() : null;
+      const pk = countingRef.current && !checkRef.current ? peekRef.current?.() : null;
       if (pk?.marks?.length) {
         const t0 = Date.now() - SPAN_MS;
         g.shadowBlur = 0;
@@ -169,8 +172,8 @@ export default function RepScope() {
   if (guidedLive) {
     const [big, sub, col] = phase === 'hold'
       ? [String(ctx.holdLeft), 'HOLD STILL', 'var(--color-accent)']
-      : phase === 'counting' ? [String(ctx.liveCount), 'COUNTING', '#ff2222']
-        : [String(ctx.liveCount), 'SET DONE', 'var(--color-accent)'];
+      : phase === 'counting' ? [ctx.auto?.check ? '?' : String(ctx.liveCount), ctx.auto?.check ? 'COUNTING · HIDDEN' : 'COUNTING', '#ff2222']
+        : [ctx.auto?.check ? '?' : String(ctx.liveCount), 'SET DONE', 'var(--color-accent)'];
     return (
       <div className="absolute z-40 pointer-events-none flex items-end gap-3" style={{ left: 12, right: 12, bottom: 'calc(64px * var(--stage-k, 1))', height: 46 }}>
         <button type="button" onClick={() => (phase === 'done' ? ctx.startSet() : ctx.cancelSet())}
@@ -235,8 +238,8 @@ export function RepTag() {
   // own control, which is the only thing worth looking at between sets.
   const g = !guided ? null
     : phase === 'hold' ? [`HOLD STILL ${ctx.holdLeft}`, 'var(--color-accent)', 'Hold still — capturing the start position. Tap to cancel.', ctx.cancelSet]
-      : phase === 'counting' ? [`● ${ctx.liveCount}`, '#ff2222', `Counting reps: ${ctx.liveCount} so far. Tap to stop.`, ctx.cancelSet]
-        : phase === 'done' ? [`${ctx.liveCount} REPS`, 'var(--color-accent)', 'Set finished. Tap to start another.', ctx.startSet]
+      : phase === 'counting' ? [ctx.auto?.check ? '● CHECK' : `● ${ctx.liveCount}`, '#ff2222', ctx.auto?.check ? 'Counting reps, number hidden. Tap to stop.' : `Counting reps: ${ctx.liveCount} so far. Tap to stop.`, ctx.cancelSet]
+        : phase === 'done' ? [ctx.auto?.check ? 'SET DONE' : `${ctx.liveCount} REPS`, 'var(--color-accent)', 'Set finished. Tap to start another.', ctx.startSet]
           : ctx.holdFailed ? ['HOLD STILL', '#f59e0b', 'That hold was not still enough. Tap to try again.', ctx.startSet]
             : ['START SET', '#ff2222', 'Start the set and capture the start position', ctx.startSet];
 

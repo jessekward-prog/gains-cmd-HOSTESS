@@ -51,7 +51,9 @@ export function RepSensorProvider({ children }) {
   const [guided, setGuidedState] = useState(false);
   // Auto accept: 5 s after a counted set ends it is logged with the count.
   // Auto progress: from set 2 on, when rest ends, the next 5 s count-in starts.
-  const [auto, setAutoState] = useState({ accept: false, progress: false });
+  // Check (beta): the count is hidden and never prefilled; you type the reps
+  // and the trace is stored as checked, the only labels fit for tuning.
+  const [auto, setAutoState] = useState({ accept: false, progress: false, check: false });
   const [phase, setPhaseState] = useState('idle'); // idle | hold | counting | done
   const [holdLeft, setHoldLeft] = useState(0);
   const [holdFailed, setHoldFailed] = useState(false);
@@ -116,7 +118,7 @@ export function RepSensorProvider({ children }) {
   useEffect(() => {
     if (!questKey) return;
     const r = readAuto();
-    if (r?.k === questKey) setAutoState({ accept: !!r.accept, progress: !!r.progress });
+    if (r?.k === questKey) setAutoState({ accept: !!r.accept, progress: !!r.progress, check: !!r.check });
   }, [questKey]);
   useEffect(() => {
     if (questKey) writeAuto({ k: questKey, ...auto });

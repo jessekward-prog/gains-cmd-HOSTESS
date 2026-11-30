@@ -391,18 +391,18 @@ const TRACE_MAX_CHARS = 400000; // ~2 min at 50 Hz, base64
 
 app.post('/api/rep-traces', requireAuth, async (req, res) => {
   try {
-    const { exercise, setIndex, reps, weight, mount, hz, n, samples, setStartMs, kind, setType, guided, predicted } = req.body || {};
+    const { exercise, setIndex, reps, weight, mount, hz, n, samples, setStartMs, kind, setType, guided, predicted, checked } = req.body || {};
     if (typeof samples !== 'string' || !samples || samples.length > TRACE_MAX_CHARS || !/^[A-Za-z0-9+/=]+$/.test(samples)) {
       return badRequest(res, 'samples must be a base64 string under 400k chars');
     }
     await db.pool.query(
-      `INSERT INTO rep_traces (user_id, exercise, set_index, reps, weight, mount, hz, n, samples, set_start_ms, kind, set_type, guided, predicted)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      `INSERT INTO rep_traces (user_id, exercise, set_index, reps, weight, mount, hz, n, samples, set_start_ms, kind, set_type, guided, predicted, checked)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
       [req.user.id, String(exercise || ''), Number(setIndex) || 0, String(reps ?? ''),
         String(weight ?? ''), String(mount || ''), Number(hz) || 0, Number(n) || 0, samples,
         Number.isFinite(setStartMs) ? Math.round(setStartMs) : null,
         kind ? String(kind).slice(0, 32) : null, setType ? String(setType).slice(0, 32) : null,
-        guided === true, Number.isFinite(predicted) ? Math.round(predicted) : null]
+        guided === true, Number.isFinite(predicted) ? Math.round(predicted) : null, checked === true]
     );
     await db.pool.query(
       `DELETE FROM rep_traces WHERE user_id = $1 AND id NOT IN (
@@ -419,7 +419,7 @@ app.post('/api/rep-traces', requireAuth, async (req, res) => {
 app.get('/api/rep-traces', requireAuth, async (req, res) => {
   try {
     const { rows } = await db.pool.query(
-      `SELECT id, created_at, exercise, set_index, reps, weight, hz, n, set_start_ms, kind, set_type, guided, predicted
+      `SELECT id, created_at, exercise, set_index, reps, weight, hz, n, set_start_ms, kind, set_type, guided, predicted, checked
        FROM rep_traces WHERE user_id = $1 ORDER BY created_at DESC LIMIT 600`,
       [req.user.id]
     );

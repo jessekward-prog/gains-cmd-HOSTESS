@@ -14,7 +14,7 @@ export default function useRepStartPrompt() {
   const { showToast } = useToast();
   const [askSensor, setAskSensor] = useState(false);
   const [askGuided, setAskGuided] = useState(false);
-  const [draft, setDraft] = useState({ count: true, accept: false, progress: false });
+  const [draft, setDraft] = useState({ count: true, accept: false, progress: false, check: false });
   const pending = useRef(null);
 
   const run = () => { const start = pending.current; pending.current = null; start?.(); };
@@ -34,7 +34,7 @@ export default function useRepStartPrompt() {
     // Guided counting is only worth offering once the sensor is actually on the
     // wrist — it is a per-set ritual, and there is nothing to guide without a
     // live link. A failed link goes straight into the workout instead.
-    if (ok) { setDraft({ count: true, accept: false, progress: false }); setAskGuided(true); return; }
+    if (ok) { setDraft((d) => ({ count: true, accept: false, progress: false, check: d.check })); setAskGuided(true); return; }
     // The answer stands even when the link fails: the workout shows a grey
     // record dot, and tapping it tries again.
     showToast('Rep tracker not connected — tap the grey record dot to retry.', 'error');
@@ -45,7 +45,7 @@ export default function useRepStartPrompt() {
   const chooseGuided = (on) => {
     setAskGuided(false);
     setGuided(on);
-    setAuto({ accept: on && draft.accept, progress: on && draft.progress });
+    setAuto({ accept: on && draft.accept && !draft.check, progress: on && draft.progress, check: on && draft.check });
     run();
   };
   const toggle = (key) => setDraft((d) => ({ ...d, [key]: !d[key] }));
@@ -63,10 +63,12 @@ export default function useRepStartPrompt() {
         <div className="flex flex-col gap-2">
           <Toggle label="Auto count" on={draft.count} onToggle={() => toggle('count')}
             help="Tap START SET and hold still for five seconds. The counter then counts every rep." />
-          <Toggle label="Auto accept" on={draft.count && draft.accept} disabled={!draft.count} onToggle={() => toggle('accept')}
+          <Toggle label="Auto accept" on={draft.count && draft.accept && !draft.check} disabled={!draft.count || draft.check} onToggle={() => toggle('accept')}
             help="Five seconds after a counted set ends, it is logged with the count." />
           <Toggle label="Auto progress" on={draft.count && draft.progress} disabled={!draft.count} onToggle={() => toggle('progress')}
             help="From set 2 on, three beeps with five seconds of rest left, and those last five seconds become the count-in." />
+          <Toggle label="Check the count (beta)" on={draft.count && draft.check} disabled={!draft.count} onToggle={() => toggle('check')}
+            help="The counter counts but hides its number. After each set you tap how many reps you did, and it shows how far off it was. Those sets train the counter. Turns off Auto accept." />
         </div>
         <div className="flex gap-2 mt-5">
           <button type="button" onClick={() => chooseGuided(false)}

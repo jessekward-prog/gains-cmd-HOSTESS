@@ -6,7 +6,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useRepSensorCtx } from '../context/RepSensorContext';
 import useBackHandler from '../hooks/useBackHandler';
 import CardioCard from './CardioCard';
-import Modal from './Modal';
+import Modal, { Window } from './Modal';
 import { stageScale, STAGE_H, STAGE_EASY_K, STAGE_MIN_K, TWO_COL_W } from '../lib/fit';
 import RestPickerModal from './RestPickerModal';
 import SpecialSetModal from './SpecialSetModal';
@@ -1244,14 +1244,16 @@ export default function FocusWorkout({
   // Completing a set: log it, check for a PR, then decide what happens next —
   // the partner (superset), the next drop, rest, or the handoff to a new block.
   // With a drop chain, every set in it is logged at once and si is its last drop.
-  const complete = (xi, si, chain = null) => {
+  // `check`: { reps } typed in check mode (beta). It wins over what the card shows,
+  // and the trace is stored as checked: a label made with the count hidden.
+  const complete = (xi, si, chain = null, check = null) => {
     const x = exercises[xi], s = x.sets[si];
     if (s.completed) { (chain || [si]).forEach((j) => patchSet(xi, j, { completed: false })); setFset(roundMode ? rd : chain ? chain[0] : si); return; }
     const logged = (j) => { const sh = shownReps(x, x.sets[j], stats[x.name]); return sh === 'failure' ? x.sets[j].reps : sh; };
     (chain || []).slice(0, -1).forEach((j) => patchSet(xi, j, { completed: true, reps: logged(j) ?? '', weight: shownWeight(x.sets, j) }));
     const top = chain ? x.sets[chain[0]] : s, topReps = logged(chain ? chain[0] : si);
     const shown = shownReps(x, s, stats[x.name]);
-    const reps = shown === 'failure' ? s.reps : shown;
+    const reps = check ? check.reps : shown === 'failure' ? s.reps : shown;
     // An accepted event is judged here, and the verdict kept on the set (XP reads it back).
     const ev = s.qe?.st === 'accepted' ? s.qe : null;
     const evOk = ev ? eventDone(ev.k, x, { ...s, reps, completed: true }, stats[x.name] && { lw: stats[x.name].lw, lr: stats[x.name].lr }) : false;
@@ -1272,7 +1274,7 @@ export default function FocusWorkout({
     // because they'd train one model across two unrelated signal regimes.
     // A stack is rigid (near-zero gyro throughout); a wrist rotates on nearly
     // every lift, so the trace says which it was far more reliably than a toggle.
-    repSensor?.commitSet({ exercise: x.name, setIndex: si, reps, weight: shownWeight(x.sets, si), restEndedAt: goAt, kind, setType: s.type || 'normal' });
+    repSensor?.commitSet({ exercise: x.name, setIndex: si, reps, weight: shownWeight(x.sets, si), restEndedAt: goAt, kind, setType: s.type || 'normal', ...(check ? { checked: true } : {}) });
     moodState.pulse = Date.now();
     haptics.tap();
     setFset(null);
@@ -1352,11 +1354,11 @@ export default function FocusWorkout({
   // A set started from the header tag rather than the button still fills this card.
   if (gCard && gPhase === 'hold' && !gTarget.current) gTarget.current = { ...gStep, multi: gMulti };
   const gLiveHere = gCard && (gPhase === 'counting' || gPhase === 'done') && gSteps.some((st) => st.xi === gTarget.current?.xi && st.si === gTarget.current?.si);
-  const advanceGuided = () => {
+  const advanceGuided = (check = null) => {
     const g = gTarget.current;
     if (!g) return;
     const rem = gSteps.filter((st) => !(st.xi === g.xi && st.si === g.si));
-    complete(g.xi, g.si);
+    complete(g.xi, g.si, null, check);
     if (rem.length > 0) {
       gTarget.current = { ...rem[0], multi: true };
       repSensor.nextSet();
@@ -1367,6 +1369,17 @@ export default function FocusWorkout({
       gTarget.current = null;
     }
   };
+  // Check mode (beta): the count stays hidden and is never prefilled; when the
+  // set ends (or you tap the attack button) you're asked for the reps.
+  const checkMode = guidedOn && !!repSensor?.auto?.check;
+  const [checkAsk, setCheckAsk] = useState(null);
+  const confirmCheck = (n) => {
+    setCheckAsk(null);
+    const g = gTarget.current;
+    if (!g) return;
+    const check = { reps: String(n) };
+    if (g.multi) advanceGuided(check); else { complete(g.xi, g.si, null, check); gTarget.current = null; }
+  };
   const prevGPhase = useRef(gPhase);
   useEffect(() => {
     // Hold over and counting: that is the set going live, so rest is over too.
@@ -1376,12 +1389,14 @@ export default function FocusWorkout({
     // Superset / drop chain: 5 s of stillness advances to the next set (using
     // those 5 quiet seconds as baseline + flashing GO), and after 5 s of
     // stillness on the final set starts the rest timer for the whole round.
-    if (gPhase === 'done' && gTarget.current?.multi) advanceGuided();
+    // Check mode (beta) asks for the reps first, then advances.
+    if (gPhase === 'done' && checkMode && gTarget.current) setCheckAsk((c) => c || { at: Date.now() }); // already open from a tap: keep the pick
+    else if (gPhase === 'done' && gTarget.current?.multi) advanceGuided();
   }, [gPhase]); // eslint-disable-line react-hooks/exhaustive-deps
   const liveCount = repSensor?.liveCount ?? 0;
   useEffect(() => {
     const g = gTarget.current;
-    if (!g || (gPhase !== 'counting' && gPhase !== 'done')) return;
+    if (checkMode || !g || (gPhase !== 'counting' && gPhase !== 'done')) return;
     const s = exercises[g.xi]?.sets[g.si];
     if (!s || s.completed) return;
     if (s.reps === String(liveCount) && (s.type !== 'drop' || s.dropMode === 'fixed')) return;
@@ -1483,9 +1498,9 @@ export default function FocusWorkout({
       const isAct = xi === activeXi && j === activeSi && !s.completed;
       return {
         key: `${xi}-${j}`, xi, j, done: !!s.completed, drop: s.type === 'drop', active: isAct || (xi === ei && !gLiveHere),
-        live: isAct && gLiveHere && gPhase === 'counting',
+        live: isAct && gLiveHere && gPhase === 'counting' && !checkMode,
         label: s.type === 'drop' ? '↓ drop' : `${s.completed ? '✓' : letter(k)} ${x.name}`,
-        weight: fmtW(shownWeight(x.sets, j)), reps: shownReps(x, s, stats[x.name]),
+        weight: fmtW(shownWeight(x.sets, j)), reps: checkMode && isAct && gLiveHere ? '?' : shownReps(x, s, stats[x.name]),
         onStep: (f, d) => step(xi, j, f, d), onToggleFail: () => toggleFail(xi, j),
       };
     });
@@ -1985,9 +2000,9 @@ export default function FocusWorkout({
                       const isAct = j === activeSi && !ex.sets[j].completed;
                       return {
                         key: j, done: !!ex.sets[j].completed, drop: ex.sets[j].type === 'drop', active: isAct && gLiveHere,
-                        live: isAct && gLiveHere && gPhase === 'counting',
+                        live: isAct && gLiveHere && gPhase === 'counting' && !checkMode,
                         label: setLabel(ex.sets, j),
-                        weight: fmtW(shownWeight(ex.sets, j)), reps: shownReps(ex, ex.sets[j], st),
+                        weight: fmtW(shownWeight(ex.sets, j)), reps: checkMode && isAct && gLiveHere ? '?' : shownReps(ex, ex.sets[j], st),
                         onStep: (f, d) => step(ei, j, f, d), onToggleFail: () => toggleFail(ei, j),
                       };
                     })} />
@@ -1999,8 +2014,8 @@ export default function FocusWorkout({
                     <div className="grid grid-cols-2 gap-2.5 flex-1 min-h-0" style={{ containerType: 'size' }}>
                       <Stepper label={fs.auto ? `KG ${fs.auto.d > 0 ? '▲' : '▼'}${fmtW(Math.abs(fs.auto.d))}` : 'KG'} value={fmtW(fs.weight)} onDec={() => step(ei, fi, 'weight', -2.5)} onInc={() => step(ei, fi, 'weight', 2.5)}
                         onKeypad={() => setKpad('')} />
-                      <Stepper label="REPS" value={shownReps(ex, fs, st)} onDec={() => step(ei, fi, 'reps', -1)} onInc={() => step(ei, fi, 'reps', 1)}
-                        live={gLiveHere && gPhase === 'counting'}
+                      <Stepper label="REPS" value={checkMode && gLiveHere ? '?' : shownReps(ex, fs, st)} onDec={() => step(ei, fi, 'reps', -1)} onInc={() => step(ei, fi, 'reps', 1)}
+                        live={gLiveHere && gPhase === 'counting' && !checkMode}
                         toggle={canFail(fs) && !gLiveHere ? { label: shownReps(ex, fs, st) === 'failure' ? 'TO REPS' : 'TO FAIL', onClick: () => toggleFail(ei, fi) } : null} />
                     </div>
                   )}
@@ -2024,7 +2039,7 @@ export default function FocusWorkout({
                       Hold still · tap to cancel
                     </button>
                   ) : (!isTimed || ((kind === 'bfr' || kind === 'timed') && fs.completed)) && (
-                    <button onClick={() => (gLiveHere && gMulti ? advanceGuided() : complete(ei, chainEnd, chain))}
+                    <button onClick={() => (gLiveHere && checkMode ? setCheckAsk((c) => c || { at: Date.now() }) : gLiveHere && gMulti ? advanceGuided() : complete(ei, chainEnd, chain))}
                       className={`relative overflow-hidden mt-2.5 w-full h-[50px] flex-shrink-0 rounded-[18px] font-extrabold text-[17px] transition-colors active:scale-[.98]${finishedBtn ? '' : ' q-cta'}`}
                       style={{ background: finishedBtn ? 'var(--g-ok-soft)' : 'var(--color-accent)', color: finishedBtn ? 'var(--color-success)' : 'var(--color-on-accent)' }}>
                       {gLiveHere && <AutoFill peek={repSensor.peek} phase={gPhase} wait={gMulti ? 0 : repSensor.auto?.accept ? AUTO_ACCEPT_MS : null} />}
@@ -2230,6 +2245,11 @@ export default function FocusWorkout({
         </>,
         document.body
       )}
+      {checkAsk && gTarget.current && (
+        <CheckReps key={checkAsk.at} name={exercises[gTarget.current.xi]?.name}
+          counted={repSensor?.peek?.()?.count ?? repSensor?.liveCount ?? 0}
+          onDone={confirmCheck} onClose={() => setCheckAsk(null)} />
+      )}
     </div>
   );
   // Quest battles come in with a short glitch decode, the title screen's effect cut down.
@@ -2239,6 +2259,48 @@ export default function FocusWorkout({
       {body}
     </AsciiReveal>
   ) : body;
+}
+
+/**
+ * Check mode (beta): how many reps did you do? The counter's number stays
+ * hidden until you've answered, so it can't steer you; then it's shown with
+ * how far off it was, and your number is what gets logged.
+ */
+function CheckReps({ name, counted, onDone, onClose }) {
+  const [n, setN] = useState(null);
+  const d = n == null ? 0 : counted - n;
+  return (
+    <Window title="CHECK THE COUNT" onClose={onClose} onBack={n == null ? onClose : () => setN(null)} z={260} width={420}>
+      <div className="px-5 pb-5">
+        <div className="text-center text-text-secondary truncate" style={{ font: `500 12px ${MONO}` }}>{name}</div>
+        {n == null ? (
+          <>
+            <div className="mt-1 mb-3 text-center" style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>How many reps did you do?</div>
+            <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(8, minmax(0, 1fr))' }}>
+              {Array.from({ length: 40 }, (_, i) => i + 1).map((k) => (
+                <button key={k} type="button" onClick={() => setN(k)} className="h-11 rounded-[12px] bg-bg-2 font-bold active:scale-95" style={{ font: `700 15px ${MONO}` }}>{k}</button>
+              ))}
+            </div>
+            <p className="mt-3 text-center text-text-tertiary" style={{ font: `400 10px ${MONO}` }}>The counter's number is hidden until you answer.</p>
+          </>
+        ) : (
+          <>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-[18px] bg-bg-2 py-4"><div className="g-label">YOU</div><div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1.1 }}>{n}</div></div>
+              <div className="rounded-[18px] bg-bg-2 py-4"><div className="g-label">COUNTER</div><div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1.1, color: d === 0 ? 'var(--color-success)' : '#f59e0b' }}>{counted}</div></div>
+            </div>
+            <div className="mt-3 text-center font-bold" style={{ color: d === 0 ? 'var(--color-success)' : '#f59e0b' }}>
+              {d === 0 ? 'Spot on.' : `${Math.abs(d)} ${d > 0 ? 'over' : 'under'}. Noted for tuning.`}
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => setN(null)} className="flex-1 h-12 rounded-[15px] bg-bg-2 font-bold text-sm">Change</button>
+              <button type="button" onClick={() => onDone(n)} className="flex-[2] h-12 rounded-[15px] bg-accent font-extrabold text-sm" style={{ color: 'var(--color-on-accent)' }}>Log {n} reps</button>
+            </div>
+          </>
+        )}
+      </div>
+    </Window>
+  );
 }
 
 function ToastPR({ text, label = 'NEW PR', onDone }) {

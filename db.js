@@ -262,6 +262,8 @@ async function initializeTables() {
     // is what lets every future set score itself.
     await client.query('ALTER TABLE rep_traces ADD COLUMN IF NOT EXISTS guided BOOLEAN');
     await client.query('ALTER TABLE rep_traces ADD COLUMN IF NOT EXISTS predicted INTEGER');
+    // Check mode: reps typed with the count hidden, so the label is independent of the guess.
+    await client.query('ALTER TABLE rep_traces ADD COLUMN IF NOT EXISTS checked BOOLEAN');
     await client.query(`
       CREATE TABLE IF NOT EXISTS quest_art (
         user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,

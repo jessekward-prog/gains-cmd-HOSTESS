@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import RepAccuracy from '../components/RepAccuracy';
 import { useAuth } from '../context/AuthContext';
 import { useTheme, THEMES, ACCENT_COLORS, FONTS, loadFontPreviews } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -48,6 +49,7 @@ export default function SettingsPage() {
   const { showHeaderMessage } = useHeaderMessage();
 
   const [showImport, setShowImport] = useState(false);
+  const [showAccuracy, setShowAccuracy] = useState(false);
   const [showProbe, setShowProbe] = useState(false);
   const { canInstall, isInstalled, install } = usePWAInstall();
 
@@ -226,6 +228,7 @@ export default function SettingsPage() {
               Link the WitMotion sensor over Bluetooth, prove the decode with three poses, then record clips to build the rep counter against. Nothing here touches your workouts yet.
             </p>
             <button onClick={() => setShowProbe(true)} className="w-full h-12 rounded-[15px] bg-bg-2 text-text-primary font-bold text-sm">Open sensor probe</button>
+            <button onClick={() => setShowAccuracy(true)} className="mt-2 w-full h-12 rounded-[15px] bg-bg-2 text-text-primary font-bold text-sm">Counter accuracy (check mode)</button>
           </Section>
         )}
 
@@ -241,6 +244,7 @@ export default function SettingsPage() {
       <p className="mt-1.5 text-center text-text-tertiary" style={{ font: `400 10px ${MONO}` }}>v2.3.0</p>
 
       <SensorProbe open={showProbe} onClose={() => setShowProbe(false)} />
+      {showAccuracy && <RepAccuracy onClose={() => setShowAccuracy(false)} />}
 
       <ImportModal
         open={showImport}
