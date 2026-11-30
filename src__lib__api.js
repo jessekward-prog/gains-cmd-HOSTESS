@@ -65,6 +65,8 @@ export const clearChatHistory = () => api.del('/api/chat-history');
 // Exercise Notes
 export const exerciseNotes = (exerciseName, exerciseTarget, message, history) =>
   api.post('/api/exercise-notes', { exerciseName, exerciseTarget, message, history });
+export const saveExerciseNote = (exerciseName, exerciseTarget, message) =>
+  api.post('/api/exercise-notes', { exerciseName, exerciseTarget, message, plain: true });
 export const getRecoveryNotes = () => api.get('/api/recovery-notes');
 export const setRecoveryStatus = (exerciseName, status, note) =>
   api.post('/api/recovery-status', { exerciseName, status, note });

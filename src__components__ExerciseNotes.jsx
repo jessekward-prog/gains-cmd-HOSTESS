@@ -1,14 +1,13 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from '../lib/api';
-import ThinkingDots from './ThinkingDots';
 import { useWorkout } from '../context/WorkoutContext';
 
 export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose }) {
   const [notes, setNotes] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [recoveryOffer, setRecoveryOffer] = useState(null); // the note text the AI offered to save
+  const [recoveryOffer, setRecoveryOffer] = useState(null); // a note that mentions pain or injury, offered as a recovery note
   const { setRecoveryNote } = useWorkout();
   const chatRef = useRef(null);
 
@@ -26,14 +25,17 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
     setInput('');
     setLoading(true);
 
+    // Saved as written; no AI reply. The server's keyword rule spots pain or injury.
     try {
-      const data = await api.exerciseNotes(exerciseName, exerciseTarget, text, updated.slice(-10));
+      const data = await api.saveExerciseNote(exerciseName, exerciseTarget, text);
       if (data.success) {
-        setNotes((prev) => [...prev, { role: 'assistant', content: data.response }]);
-        setRecoveryOffer(data.isRecoveryFlagged ? text : null);
+        if (data.isRecoveryFlagged) {
+          setNotes((prev) => [...prev, { role: 'app', content: 'That sounds like it could affect your next session. Keep it as a recovery note? It shows on this exercise next time.' }]);
+          setRecoveryOffer(text);
+        } else setRecoveryOffer(null);
       }
     } catch {
-      setNotes((prev) => [...prev, { role: 'assistant', content: 'Error getting response.' }]);
+      setNotes((prev) => [...prev, { role: 'app', content: "Couldn't save that note. Check your connection and try again." }]);
     }
     setLoading(false);
   }, [input, notes, loading, exerciseName, exerciseTarget]);
@@ -45,9 +47,9 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
     try {
       await api.setRecoveryStatus(exerciseName, 'active', note);
       setRecoveryNote(exerciseName, note);
-      setNotes((prev) => [...prev, { role: 'assistant', content: "Saved. I'll show it on this exercise next session." }]);
+      setNotes((prev) => [...prev, { role: 'app', content: 'Saved. It will show on this exercise next session.' }]);
     } catch {
-      setNotes((prev) => [...prev, { role: 'assistant', content: "Couldn't save the recovery note — try again." }]);
+      setNotes((prev) => [...prev, { role: 'app', content: "Couldn't save the recovery note. Try again." }]);
     }
   }, [recoveryOffer, exerciseName, setRecoveryNote]);
 
@@ -67,14 +69,14 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
     >
       <div className="border-t border-border pt-2 mt-2">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[10px] font-mono text-text-tertiary uppercase tracking-wider">AI Notes</span>
+          <span className="text-[10px] font-mono text-text-tertiary uppercase tracking-wider">Notes</span>
           <button onClick={onClose} className="text-[10px] text-text-muted hover:text-text-secondary">✕ Close</button>
         </div>
 
         {/* Messages */}
         <div ref={chatRef} className="max-h-40 overflow-y-auto mb-2 flex flex-col gap-1.5">
           {notes.length === 0 && (
-            <div className="text-[10px] text-text-muted py-2 text-center">Ask about form, technique, or alternatives</div>
+            <div className="text-[10px] text-text-muted py-2 text-center">Jot how it felt, a cue that helped, a seat setting. Mention pain and you can keep it as a recovery note.</div>
           )}
           {notes.map((note, i) => (
             <div key={i} className={`px-2.5 py-1.5 rounded-lg text-xs leading-relaxed ${
@@ -82,16 +84,10 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
                 ? 'bg-bg-4 text-text-primary self-end ml-6'
                 : 'bg-success-muted text-text-primary self-start mr-6'
             }`}>
-              <span className="font-bold text-[9px] mr-1">{note.role === 'user' ? 'You:' : 'AI:'}</span>
+              {note.role === 'user' && <span className="font-bold text-[9px] mr-1">✓</span>}
               {note.content}
             </div>
           ))}
-          {loading && (
-            <div className="px-2.5 py-2 rounded-lg bg-bg-3 self-start flex items-center gap-2 text-text-tertiary text-xs">
-              <ThinkingDots size="sm" />
-              <span>Thinking</span>
-            </div>
-          )}
         </div>
 
         {recoveryOffer && (
@@ -112,12 +108,12 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about this exercise..."
+            placeholder="Add a note…"
             className="flex-1 bg-bg-0 border border-border rounded-lg px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted outline-none focus:border-accent/40"
           />
           <button onClick={handleSend} disabled={loading || !input.trim()}
             className="px-3 py-1.5 bg-accent text-white text-xs rounded-lg disabled:opacity-40">
-            Send
+            Save
           </button>
         </div>
       </div>

@@ -14,7 +14,7 @@ import { TINTS, lvTitle, THEME_NAMES, heroesOf, defaultHeroOf } from '../lib/que
 import { exerciseNames } from '../components/ExerciseNameOptions';
 import { useWorkout } from '../context/WorkoutContext';
 import useCatalog from '../hooks/useCatalog';
-import { resolve, candidates, titleCase } from '../lib/catalog';
+import { resolve, titleCase, autoMatch } from '../lib/catalog';
 import * as api from '../lib/api';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { sensorSupported } from '../hooks/useRepSensor';
@@ -286,9 +286,9 @@ function AndroidSection() {
 }
 
 // Match the user's exercise names to the library (animations + muscle map).
-// Names that are already a library spelling match themselves; the rest go to
-// the local model ten at a time, sequentially (LM Studio serves one at a time),
-// choosing only from a shortlist. Every match stays reviewable and changeable.
+// Names that are already a library spelling match themselves; the rest go
+// through the fuzzy matcher (lib/catalog.js autoMatch), which only keeps the
+// confident ones. Every match stays reviewable and changeable.
 function LibrarySection() {
   const { workoutHistory, programs, settings, saveExerciseLinks } = useWorkout();
   const { showToast } = useToast();
@@ -302,20 +302,15 @@ function LibrarySection() {
   const matched = names.filter((n) => resolve(n, links, cat));
   const open = names.filter((n) => !(n in links) && !resolve(n, links, cat));
 
-  const matchWithAI = async () => {
+  const matchAuto = async () => {
+    setBusy('Matching…');
     try {
-      for (let i = 0; i < open.length; i += 10) {
-        setBusy(`Matching ${i}/${open.length}…`);
-        const items = open.slice(i, i + 10).map((name) => ({
-          name, candidates: candidates(name, cat, 8).map(({ id, n, eq }) => ({ id, n, eq })),
-        }));
-        const r = await api.suggestExerciseLinks(items);
-        await saveExerciseLinks(r.links);
-      }
+      const { links: found, left } = autoMatch(open, cat);
+      if (Object.keys(found).length) await saveExerciseLinks(found);
       setReview(true);
-      showToast('Matched — check the list below', 'success');
+      showToast(`Matched ${Object.keys(found).length}${left.length ? `. ${left.length} left to pick yourself in the list below` : ''}`, 'success');
     } catch (e) {
-      showToast('AI matching stopped: ' + e.message, 'error');
+      showToast('Matching stopped: ' + e.message, 'error');
     }
     setBusy(null);
   };
@@ -326,8 +321,8 @@ function LibrarySection() {
         {matched.length} of {names.length} of your exercises are matched to the library, which gives them an animation, steps and a place on the muscle map. Your exercise names never change.
       </p>
       {open.length > 0 && (
-        <button onClick={matchWithAI} disabled={!!busy} className="w-full h-12 rounded-[15px] bg-accent font-bold text-sm disabled:opacity-60" style={{ color: 'var(--color-on-accent)' }}>
-          {busy || `Match ${open.length} with AI`}
+        <button onClick={matchAuto} disabled={!!busy} className="w-full h-12 rounded-[15px] bg-accent font-bold text-sm disabled:opacity-60" style={{ color: 'var(--color-on-accent)' }}>
+          {busy || `Match ${open.length} automatically`}
         </button>
       )}
       {names.length > 0 && (

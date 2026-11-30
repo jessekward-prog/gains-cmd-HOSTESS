@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { scanCardioPhoto } from '../lib/cardioocr';
 import { bloom } from '../lib/bloom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { staggerItem } from '../lib/variants';
@@ -9,6 +10,7 @@ import Modal from './Modal';
 import SubstituteModal from './SubstituteModal';
 import TypewriterName from './TypewriterName';
 import { moodState } from '../lib/mood';
+
 
 const MONO = 'var(--font-mono)';
 
@@ -276,13 +278,13 @@ export default function CardioCard({ exercise, exerciseIndex, onUpdateSet, onUpd
     if (!fileOrBlob) return;
     setExtracting(true);
     try {
-      const { base64, mediaType } = await compressImage(fileOrBlob);
-      const data = await api.extractCardioStats(base64, mediaType);
+      // Read on the phone (lib/cardioocr.js); the photo isn't uploaded.
+      const data = await scanCardioPhoto(fileOrBlob);
       if (data.success && data.stats) {
         onUpdateSet(exerciseIndex, 0, { ...set, cardioStats: data.stats, completed: true });
-        showToast('Stats extracted!', 'success');
+        showToast('Stats read from the photo. Check them.', 'success');
       } else {
-        showToast('Could not extract stats from this image', 'error');
+        showToast("Couldn't read stats from that photo. Enter them by hand.", 'error');
       }
     } catch (err) { console.error('Cardio stat extraction failed:', err); showToast('Failed to process image', 'error'); }
     finally { setExtracting(false); if (cameraInputRef.current) cameraInputRef.current.value = ''; if (galleryInputRef.current) galleryInputRef.current.value = ''; }
@@ -653,7 +655,7 @@ export default function CardioCard({ exercise, exerciseIndex, onUpdateSet, onUpd
               <button onClick={openCamera} className={tile}>Take photo</button>
               <button onClick={() => galleryInputRef.current?.click()} className={tile}>Upload</button>
             </div>
-            <p className="mt-2 text-text-tertiary" style={{ font: `400 10px ${MONO}`, lineHeight: 1.5 }}>The AI reads the display. Only the numbers are kept.</p>
+            <p className="mt-2 text-text-tertiary" style={{ font: `400 10px ${MONO}`, lineHeight: 1.5 }}>Read on your phone: the photo isn't uploaded. Only the numbers are kept.</p>
           </>
         )}
         </div>
@@ -799,7 +801,7 @@ export default function CardioCard({ exercise, exerciseIndex, onUpdateSet, onUpd
                       <div className="text-[9px] text-text-muted mt-0.5">From gallery</div>
                     </motion.button>
                   </div>
-                  <div className="text-[9px] text-text-muted text-center font-mono leading-relaxed">AI reads the display and extracts stats. Image is discarded — only data is saved.</div>
+                  <div className="text-[9px] text-text-muted text-center font-mono leading-relaxed">Read on your phone; the photo isn't uploaded. Only the numbers are kept.</div>
                 </div>
               )}
 

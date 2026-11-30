@@ -1166,6 +1166,13 @@ app.post('/api/exercise-notes', requireAuth, async (req, res) => {
 
     const isRecoveryFlagged = containsRecoveryKeyword(message);
 
+    // Plain notes (the default since the app went AI-free): save it, flag a
+    // recovery concern by keyword, no reply.
+    if (req.body.plain) {
+      await db.saveExerciseNote(req.user.id, exerciseName, exerciseTarget, 'user', message);
+      return res.json({ success: true, response: null, isRecoveryFlagged });
+    }
+
     const conversationMessages = (history || [])
       .slice(-10)
       .map(n => ({

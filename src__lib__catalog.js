@@ -97,6 +97,32 @@ export function candidates(name, cat, n = 8) {
 // chest dip where the user asked for a chest fly.
 export const MATCH_MIN = 0.42;
 
+// Gym shorthand → the words the library uses, for matching typed names.
+const SHORTHAND = [
+  [/\brdls?\b/gi, 'romanian deadlift'], [/\bsldl\b/gi, 'stiff leg deadlift'], [/\bohp\b/gi, 'overhead press'],
+  [/\bbb\b/gi, 'barbell'], [/\bdbs?\b/gi, 'dumbbell'], [/\bkbs?\b/gi, 'kettlebell'], [/\bez\b/gi, 'ez barbell'],
+  [/\bskull ?crushers?\b/gi, 'lying triceps extension skull crusher'], [/\bpec ?deck\b/gi, 'lever seated fly'],
+  [/\bpush ?downs?\b/gi, 'pushdown'], [/\bpull ?downs?\b/gi, 'pulldown'], [/\blat pulldown\b/gi, 'cable lat pulldown'],
+  [/\bsquats?\b/gi, 'squat'], [/\bhip thrusts?\b/gi, 'glute bridge'], [/\bflyes\b/gi, 'fly'], [/\bchins?\b(?!-)/gi, 'chin-up'],
+  [/\bcalf raises?\b/gi, 'calf raise'], [/\bshrugs?\b/gi, 'shrug'], [/\bpreacher\b/gi, 'preacher curl'],
+];
+export const expandName = (name) => SHORTHAND.reduce((s, [re, to]) => s.replace(re, to), String(name || ''));
+
+/**
+ * Match names to the library with no one watching (Settings → Exercise library):
+ * the fuzzy guess on the name and on its expanded shorthand, kept only above
+ * MATCH_MIN. Returns { links: {name: id}, left: [names it wasn't sure about] }.
+ */
+export function autoMatch(names, cat) {
+  const links = {}, left = [];
+  for (const n of names) {
+    const e = expandName(n);
+    const x = (e !== n && guess(e, {}, cat)) || guess(n, {}, cat);
+    if (x) links[n] = x.id; else left.push(n);
+  }
+  return { links, left };
+}
+
 // The entry to *show* for a name with nobody watching: the user's own link, an
 // exact library name, or a fuzzy guess that clears MATCH_MIN. Null means show
 // nothing — the ExerciseInfo picker is still how a name gets pinned by hand.

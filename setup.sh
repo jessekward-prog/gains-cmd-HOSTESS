@@ -30,6 +30,7 @@ cat > frontend/package.json << 'EOF'
     "ascii-reveal": "^0.3.0",
     "framer-motion": "^11.15.0",
     "marked": "^18.0.5",
+    "tesseract.js": "^7.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

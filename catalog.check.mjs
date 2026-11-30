@@ -1,7 +1,7 @@
 // Self-check for exercise-library matching + muscle heat — `node catalog.check.mjs`.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { norm, indexCatalog, resolve, candidates, guess, MATCH_MIN, regionsOf, muscleSets, sessionMuscles, topExerciseFor } from './src__lib__catalog.js';
+import { norm, indexCatalog, resolve, candidates, guess, MATCH_MIN, regionsOf, muscleSets, sessionMuscles, topExerciseFor, autoMatch, expandName } from './src__lib__catalog.js';
 
 const cat = indexCatalog(JSON.parse(readFileSync('src__lib__catalog.json', 'utf8')));
 assert.equal(cat.list.length, 1324);
@@ -90,3 +90,17 @@ assert.deepEqual(one.unmatched, ['Mystery Move']);
   assert.equal(topExerciseFor(h, {}, cat, 'chest', new Set(['Barbell Bench Press'])), 'Barbell Bench Press');
 }
 console.log('catalog.check: ok');
+
+// Auto-match (Settings → Exercise library), which replaced the AI matcher.
+{
+
+  assert.equal(expandName('DB RDL'), 'dumbbell romanian deadlift');
+  assert.equal(expandName('BB OHP'), 'barbell overhead press');
+  const r = autoMatch(['Barbell Bench Press', 'DB RDL', 'Lat Pulldowns', 'Skullcrushers', 'Grandma Zumba Swing'], cat);
+  assert.equal(cat.byId[r.links['Barbell Bench Press']].n, 'barbell bench press');
+  assert.match(cat.byId[r.links['DB RDL']].n, /dumbbell romanian deadlift/);
+  assert.match(cat.byId[r.links['Lat Pulldowns']].n, /^cable .*pulldown/);
+  assert.match(cat.byId[r.links['Skullcrushers']].n, /triceps extension/);
+  assert.deepEqual(r.left, ['Grandma Zumba Swing'], 'an unknown name is left for a person, not guessed');
+  console.log('autoMatch checks passed');
+}

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, useMemo, useEffect } from 'react';
+import { scanCardioPhoto } from '../lib/cardioocr';
 import { bloom } from '../lib/bloom';
 import { useNavigation } from '../context/NavigationContext';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -563,13 +564,13 @@ export default function WorkoutPage({ onNavigate, onRecap }) {
     if (!file) return;
     setCardioLoading(true);
     try {
-      const compressed = await compressImage(file);
-      const data = await api.extractCardioStats(compressed.base64, compressed.mediaType);
+      // Read on the phone (lib/cardioocr.js); the photo isn't uploaded.
+      const data = await scanCardioPhoto(file);
       if (data.success && data.stats) {
         setCardioStats(data.stats);
-        showToast('Cardio stats extracted!', 'success');
+        showToast('Cardio stats read from the photo.', 'success');
       } else {
-        showToast('Could not extract stats', 'error');
+        showToast("Couldn't read stats from that photo.", 'error');
       }
     } catch { showToast('Failed to process image', 'error'); }
     setCardioLoading(false);
