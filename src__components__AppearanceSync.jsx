@@ -12,7 +12,7 @@ const KEYS = [
   'gains-beta-banner-enabled', 'gains-beta-banner-text', 'gains-beta-scale-px', 'gains-beta-workout-layout', 'gains-beta-expand-mode',
   'gains-beta-waves', 'gains-beta-greeting', 'gains-beta-quest-tint', 'gains-beta-quest-scanlines', 'gains-beta-quest-scrolls',
   'gains-beta-crt', 'gains-beta-vignette', 'gains-beta-roll', 'gains-beta-quest-theme', 'gains-beta-quest-crt', 'gains-beta-quest-roll',
-  'gains-beta-quest-accent', 'gains-beta-quest-intensity',
+  'gains-beta-quest-accent', 'gains-beta-quest-intensity', 'gains-beta-ai',
   ...QUEST_FX.map(([id]) => questFxKey(id)),
 ];
 const AT_KEY = 'gains-beta-appearance-at';

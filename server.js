@@ -164,6 +164,7 @@ const REMIX_EXERCISE = obj({
   supersetWith: nullable(str),
 });
 const SCHEMAS = {
+  analysis: obj({ summary: str, insights: { type: 'array', items: str }, recommendation: str, highlights: str, notesSummary: nullable(str) }),
   remix: obj({ exercises: { type: 'array', items: REMIX_EXERCISE }, changeDescription: str, shortLabel: str }),
   program: obj({ name: str, workouts: { type: 'array', items: obj({ name: str, exercises: { type: 'array', items: obj({ name: str, sets: int, repRange: str, restSeconds: int }) } }) } }),
   cardio: obj({
@@ -442,6 +443,64 @@ app.get('/api/rep-traces/export', requireAuth, async (req, res) => {
   }
 });
 
+// Only called with Settings → AI features on.
+// Quest Mode flavour text, written once when a quest begins (never mid-set).
+// The app decides every event and number; the model only words them. Anything
+// odd is dropped and the app falls back to its own lines.
+const QUEST_EVENT_KEYS = ['shield', 'enraged', 'slow', 'paused', 'mirror', 'goblin', 'weak', 'spring', 'ambush', 'blessing'];
+const cleanLine = (t) => (typeof t === 'string' ? t.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+/g, ' ').trim() : '');
+const okLine = (t, max = 110) => t && t.length <= max;
+app.post('/api/quest/script', requireAuth, async (req, res) => {
+  try {
+    const { exercises, events, boss } = req.body || {};
+    const names = (Array.isArray(exercises) ? exercises : []).filter((n) => typeof n === 'string').slice(0, 16);
+    const keys = (Array.isArray(events) ? events : []).filter((k) => QUEST_EVENT_KEYS.includes(k));
+    if (!names.length) return badRequest(res, 'exercises[] required');
+    const arr = { type: 'array', items: str };
+    const schema = obj({
+      events: obj(Object.fromEntries(keys.map((k) => [k, arr]))),
+      victory: arr,
+      rest: { type: 'array', items: obj({ n: int, tip: str }) },
+      boss: obj({ name: str, cry: str }),
+    });
+    const reply = await llm({
+      system: 'You write short, punchy fantasy-RPG flavour text for a gym workout game where each exercise is a monster. '
+        + 'Every line under 90 characters, no emojis, no hashtags. Never give numbers or weights: the app adds those.',
+      messages: [{ role: 'user', content: [
+        `Exercises (numbered): ${names.map((n, i) => `${i + 1}. ${n}`).join('; ')}`,
+        keys.length ? `events: for each key give 3 different one-line narrations of it happening to the monster. Keys and meaning: ${keys.map((k) => ({
+          shield: 'monster hides behind a shield the hero wears down with a long flurry of light blows', enraged: 'monster charges in a rage, hero answers with quick light strikes',
+          slow: 'a slow curse on the hero', paused: 'the hero must pause and hold', mirror: 'the hero fights a mirror image of their past self',
+          goblin: 'a treasure goblin appears', weak: 'a weak point the hero peppers with many light blows', spring: 'a healing spring appears',
+          ambush: 'a small weak foe ambushes', blessing: 'the gods bless the hero' }[k])).join('; ')}` : 'events: return an empty object.',
+        'victory: 6 one-line victory templates. Use {name} for the monster and {kg} for the kilograms moved; you may use {sets} for sets. No other braces.',
+        'rest: for each numbered exercise, n = its number and tip = one real, specific form tip for that exact exercise, written as a short lowercase phrase starting with an -ing verb, 3 to 8 words, no full stop. '
+          + 'It will be shown as "Even <tip> won\'t help you now." Examples: "keeping your elbows tucked", "driving through your heels", "pausing at the top of the squeeze". Plain gym language, no fantasy words.',
+        boss ? `boss: this week's boss embodies the neglected muscle group "${boss}". Give it a two-to-four word name and a one-line battle cry.` : 'boss: name "" and cry "".',
+      ].join('\n') }],
+      maxTokens: 1500, temperature: 0.9, timeoutMs: 90000, schema,
+    });
+    const raw = JSON.parse(reply);
+    const out = { events: {}, victory: [], rest: {}, boss: null };
+    for (const k of keys) out.events[k] = (raw.events?.[k] || []).map(cleanLine).filter((t) => okLine(t)).slice(0, 3);
+    out.victory = (raw.victory || []).map(cleanLine)
+      .filter((t) => okLine(t) && t.includes('{name}') && !/\{(?!name\}|kg\}|sets\})/.test(t)).slice(0, 6);
+    // The monster's rest taunt wraps a real form tip for the exercise. Only the
+    // tip comes from the model, so a tip that isn't "doing X" is dropped.
+    for (const r of raw.rest || []) {
+      const name = names[(r.n | 0) - 1];
+      const tip = cleanLine(r.tip).replace(/[.!?,;:]+$/, '').replace(/^even\s+/i, '').replace(/\s+now$/i, '');
+      if (!name || !/^[a-z]+ing\b/i.test(tip) || tip.length > 60 || tip.split(' ').length < 2) continue;
+      const t = tip[0].toLowerCase() + tip.slice(1);
+      out.rest[name] = [`Even ${t} won't help you now.`, `Even ${t} won't save you from me.`];
+    }
+    if (boss && okLine(cleanLine(raw.boss?.name), 40)) out.boss = { name: cleanLine(raw.boss.name), cry: okLine(cleanLine(raw.boss?.cry)) ? cleanLine(raw.boss.cry) : '' };
+    res.json({ success: true, script: out });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // The quest chronicle: a short story of a saved workout, from its real sets
 // plus a few quest facts the app sends (crits, loot, events). Written by
 // coach.js (no AI), saved on the row.
@@ -454,7 +513,26 @@ app.post('/api/quest/chronicle', requireAuth, async (req, res) => {
     const exs = (typeof w.exercises === 'string' ? JSON.parse(w.exercises) : w.exercises) || [];
     const f = facts && typeof facts === 'object' ? facts : {};
     const ok = (v) => (v != null && String(v).length < 200 ? v : null);
-    const text = questChronicle({
+    let text = null;
+    if (req.body.ai) { // Settings → AI features: the bard is a model; the template is the fallback
+      try {
+        const lines = exs.map((e) => {
+          const done = (e.sets || []).filter((s) => s.completed);
+          if (!done.length) return null;
+          const top = done.reduce((a, s) => (parseFloat(s.weight) || 0) > (parseFloat(a.weight) || 0) ? s : a, done[0]);
+          return `${e.name}: ${done.length} sets, best ${parseFloat(top.weight) || 0} kg x ${top.reps}`;
+        }).filter(Boolean);
+        const extra = ['crits', 'xp', 'level', 'loot', 'events', 'boss'].filter((k) => f[k] != null && String(f[k]).length < 200).map((k) => `${k}: ${f[k]}`);
+        const t = cleanLine(await llm({
+          system: 'You are the bard of a gym workout RPG. Write the chronicle of today\'s quest in 3 to 5 sentences, second person, past tense, '
+            + 'heroic and a little funny. Each exercise was a monster. Only use numbers that appear in the facts. No emojis, no lists, no title.',
+          messages: [{ role: 'user', content: `Quest: ${w.workout_name}. Duration ${w.duration || 0} min.\nBattles:\n${lines.join('\n')}${extra.length ? `\n${extra.join('\n')}` : ''}` }],
+          maxTokens: 600, temperature: 0.9, timeoutMs: 90000,
+        }));
+        if (t && t.length >= 40) text = t;
+      } catch (e) { console.error('AI chronicle failed, using the template:', e.message); }
+    }
+    if (!text) text = questChronicle({
       quest: w.workout_name, duration: w.duration || 0, exercises: exs, seed: w.id,
       facts: { crits: ok(f.crits), xp: ok(f.xp), loot: ok(f.loot), events: ok(f.events), boss: ok(f.boss) },
     });
@@ -1068,6 +1146,18 @@ app.post('/api/analyze-workout', requireAuth, async (req, res) => {
       notes += cardioNote;
     }
     
+    // Settings → AI features on: an AI model rewrites the notes in the background
+    // (the old behaviour). The code-written notes are what's left if it fails.
+    if (req.body.ai) {
+      const fallback = notes.trim();
+      const savedWorkout = await db.saveWorkout(req.user.id, programName, workoutName, date, exercises, duration, ('⏳ AI_ANALYSIS_PENDING\n\n' + fallback).trim());
+      res.json({ success: true, workoutId: savedWorkout.id });
+      analyzeWorkoutAsync(req.user.id, savedWorkout.id, programName, workoutName, date, duration, exercises, cardioStats).catch((err) => {
+        console.error('Background AI analysis error:', err);
+        db.updateWorkoutNotes(req.user.id, savedWorkout.id, fallback).catch(() => {});
+      });
+      return;
+    }
     const savedWorkout = await db.saveWorkout(req.user.id, programName, workoutName, date, exercises, duration, notes.trim());
     res.json({ success: true, workoutId: savedWorkout.id, notes: notes.trim() });
     
@@ -1076,6 +1166,100 @@ app.post('/api/analyze-workout', requireAuth, async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
+// Only with Settings → AI features on.
+async function analyzeWorkoutAsync(userId, workoutId, programName, workoutName, date, duration, exercises, cardioStats) {
+  let workoutSummary = `Program: ${programName}\nWorkout: ${workoutName}\nDuration: ${duration} minutes\n\nExercises:\n`;
+
+  const exerciseNotesLog = [];
+
+  if (exercises && Array.isArray(exercises)) {
+    exercises.forEach((ex, i) => {
+      if (!ex) return;
+      workoutSummary += `\n${i + 1}. ${ex.name || 'Unknown Exercise'}\n`;
+      const repRange = ex.repRange || ex.targetReps || 'Not specified';
+      const targetSets = ex.targetSets || 'Not specified';
+      const restTime = ex.restSeconds ? `${Math.floor(ex.restSeconds / 60)}m ${ex.restSeconds % 60}s` : 'Not specified';
+      workoutSummary += `   Target: ${targetSets} sets × ${repRange} reps | Rest: ${restTime}\n`;
+      if (ex.sets && Array.isArray(ex.sets)) {
+        workoutSummary += `   Completed:\n`;
+        ex.sets.forEach((set, j) => {
+          if (set && set.completed) {
+            workoutSummary += `     Set ${j + 1}: ${set.reps || 0} reps @ ${set.weight || 0} kg\n`;
+          }
+        });
+      }
+      if (ex.notes && Array.isArray(ex.notes) && ex.notes.length > 0) {
+        const userNotes = ex.notes.filter(n => n.role === 'user').map(n => n.content).join(' | ');
+        if (userNotes) exerciseNotesLog.push(`${ex.name}: ${userNotes}`);
+      }
+    });
+  }
+  
+  if (cardioStats) {
+    workoutSummary += '\n\nCardio Data (from smartwatch upload):';
+    if (cardioStats.activityType) workoutSummary += '\nActivity: ' + cardioStats.activityType;
+    if (cardioStats.duration) workoutSummary += '\nDuration: ' + cardioStats.duration;
+    if (cardioStats.activeCalories) workoutSummary += '\nActive Cal: ' + cardioStats.activeCalories;
+    if (cardioStats.totalCalories) workoutSummary += '\nTotal Cal: ' + cardioStats.totalCalories;
+    if (cardioStats.avgHeartRate) workoutSummary += '\nAvg HR: ' + cardioStats.avgHeartRate + ' bpm';
+    if (cardioStats.maxHeartRate) workoutSummary += '\nMax HR: ' + cardioStats.maxHeartRate + ' bpm';
+    if (cardioStats.distance) workoutSummary += '\nDistance: ' + cardioStats.distance;
+    if (cardioStats.avgPace) workoutSummary += '\nAvg Pace: ' + cardioStats.avgPace;
+    if (cardioStats.source) workoutSummary += '\nSource: ' + cardioStats.source;
+  }
+
+  const notesContext = exerciseNotesLog.length > 0
+    ? `\n\nIN-WORKOUT NOTES (user's own observations during the session):\n${exerciseNotesLog.join('\n')}`
+    : '';
+
+  const prompt = `Analyze this completed workout and return ONLY a JSON object (no markdown formatting):
+
+${workoutSummary}${notesContext}
+
+Return this exact structure:
+{
+  "summary": "Brief 1-2 sentence workout summary",
+  "insights": ["insight 1", "insight 2", "insight 3"],
+  "recommendation": "One specific recommendation for next workout (do NOT suggest increasing or decreasing weight — there is a separate progression system for that)",
+  "highlights": "One impressive achievement",
+  "notesSummary": "If in-workout notes were provided, write 1-2 sentences summarising the key themes from the user's notes (e.g. what felt good, what was hard, any cues that helped). If no notes were provided, return null."
+}
+
+${await coachTone(userId)}
+
+IMPORTANT: Never recommend weight changes (increasing or decreasing). Weight progression is handled by a separate automated system. Focus recommendations on form, tempo, volume, rest times, exercise variety, or recovery instead.`;
+
+  const aiAnalysis = JSON.parse(await llm({
+    messages: [{ role: 'user', content: prompt }],
+    maxTokens: 1200,
+    temperature: 0.3,
+    timeoutMs: 180000,
+    schema: SCHEMAS.analysis
+  }));
+  
+  if (aiAnalysis.summary && aiAnalysis.highlights) {
+    let updatedNotes = `${aiAnalysis.summary}\n\nHighlight: ${aiAnalysis.highlights}${aiAnalysis.recommendation ? '\n\nRecommendation: ' + aiAnalysis.recommendation : ''}${aiAnalysis.notesSummary ? '\n\n💬 Notes: ' + aiAnalysis.notesSummary : ''}`;
+    
+    if (cardioStats) {
+      let cardioNote = '\n\n📱 Cardio Data';
+      if (cardioStats.activityType) cardioNote += '\nActivity: ' + cardioStats.activityType;
+      if (cardioStats.duration) cardioNote += '\nDuration: ' + cardioStats.duration;
+      if (cardioStats.activeCalories) cardioNote += '\nActive Cal: ' + cardioStats.activeCalories;
+      if (cardioStats.totalCalories) cardioNote += '\nTotal Cal: ' + cardioStats.totalCalories;
+      if (cardioStats.avgHeartRate) cardioNote += '\nAvg HR: ' + cardioStats.avgHeartRate + ' bpm';
+      if (cardioStats.maxHeartRate) cardioNote += '\nMax HR: ' + cardioStats.maxHeartRate + ' bpm';
+      if (cardioStats.distance) cardioNote += '\nDistance: ' + cardioStats.distance;
+      if (cardioStats.avgPace) cardioNote += '\nAvg Pace: ' + cardioStats.avgPace;
+      if (cardioStats.source) cardioNote += '\nSource: ' + cardioStats.source;
+      updatedNotes += cardioNote;
+    }
+    
+    await db.updateWorkoutNotes(userId, workoutId, updatedNotes);
+  } else {
+    throw new Error('AI analysis missing summary/highlights');
+  }
+}
 
 // Extract cardio stats from smartwatch screenshot
 app.post('/api/extract-cardio-stats', requireAuth, async (req, res) => {
@@ -1249,6 +1433,69 @@ app.delete('/api/active-workout', requireAuth, async (req, res) => {
     await db.clearActiveWorkout(req.user.id);
     res.json({ success: true });
   } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Coach → Ask AI tab, only with Settings → AI features on.
+app.post('/api/chat', requireAuth, async (req, res) => {
+  try {
+    const { messages } = req.body;
+    if (!Array.isArray(messages) || !messages.length || messages[messages.length - 1].role !== 'user' || typeof messages[messages.length - 1].content !== 'string') {
+      return badRequest(res, 'messages must end with a user message');
+    }
+
+    // Get user's workout context
+    const programs = await db.getPrograms(req.user.id);
+    const history = (await db.getWorkoutHistory(req.user.id)).filter(w => !isMarker(w));
+    const recentWorkouts = history.slice(0, 30);
+
+    const groupStats = buildMuscleGroupStats(history);
+
+    // Build system prompt with user's data
+    const systemPrompt = `You are an AI fitness coach for "${req.user.username}" in the AI Gains app.
+
+TODAY'S DATE: ${new Date().toLocaleDateString()}
+
+THEIR PROGRAMS (${programs.length} total):
+${programs.map(p => {
+  const workouts = typeof p.workouts === 'string' ? JSON.parse(p.workouts) : p.workouts;
+  return `- ${p.name}: ${(workouts || []).length} workouts`;
+}).join('\n')}
+
+TRAINING FREQUENCY & PROGRESSION BY MUSCLE GROUP (pre-computed — these are the correct counts, dates and gaps; do not recount or recalculate them yourself, and don't state a number that isn't listed here):
+${groupStats.length ? groupStats.map(g => {
+  const gapLine = g.avgGapDays != null ? `average ${g.avgGapDays} days between sessions` : 'not enough sessions yet to average a gap';
+  const trendLine = g.trends.length ? `Weight trend: ${g.trends.join('; ')}` : 'No repeated exercise yet to show a weight trend';
+  return `- ${g.label}\n  ${g.thisMonthCount} session(s) this month, ${g.totalSessions} logged total, last on ${g.lastDate} (${g.daysSinceLast} days ago), ${gapLine}.\n  ${trendLine}`;
+}).join('\n') : '- No workout history logged yet for any muscle group.'}
+
+RECENT WORKOUT HISTORY (Last ${recentWorkouts.length}), for extra context only — use the pre-computed section above for any counts, dates, or gaps, not this list:
+${recentWorkouts.map(w => {
+  const date = new Date(w.date).toLocaleDateString();
+  let exercises = [];
+  try { exercises = typeof w.exercises === 'string' ? JSON.parse(w.exercises) : w.exercises; } catch (e) {}
+  const exerciseList = (exercises || []).filter(ex => ex && ex.name).map(ex => ex.name).join(', ');
+  return `- ${date}: ${w.workout_name} (${w.program_name}) - ${w.duration}min${exerciseList ? '\n  Exercises: ' + exerciseList : ''}${w.notes ? '\n  Notes: ' + w.notes : ''}`;
+}).join('\n')}
+
+When asked how often they train a muscle group, or whether they're progressing, answer from the pre-computed section. If the average gap for that muscle group is noticeably more than about 7 days, say so directly as something to improve — even if session count and weight progression look good, don't soften it into a "let me know if you want" offer. Most people fully recover a muscle group within about a week, so a longer gap is a real training frequency issue worth naming, not just an optional tweak.
+
+${await coachTone(req.user.id)}
+
+Be helpful and knowledgeable. Reference their actual data when relevant. Use short paragraphs with blank lines between them for readability. Do NOT use markdown formatting like #, **, *, or bullet points. Write in plain conversational text only.`;
+
+    const text = await llm({
+      system: systemPrompt,
+      messages: messages.slice(-10).filter((_, i, arr) => i > 0 || _.role === 'user'),
+      maxTokens: 800
+    });
+    // Persist the exchange so the conversation survives leaving the tab.
+    await db.saveChatMessage(req.user.id, 'user', messages[messages.length - 1].content);
+    await db.saveChatMessage(req.user.id, 'assistant', text);
+    res.json({ success: true, response: text });
+  } catch (error) {
+    console.error('Chat error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

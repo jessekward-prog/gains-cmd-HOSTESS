@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { aiOn } from '../lib/ai';
 import * as api from '../lib/api';
 import { localDate as toLocalDate, cleanWeight } from '../lib/history';
 import { aggressionOf } from '../lib/levelup';
@@ -404,6 +405,7 @@ export function WorkoutProvider({ children }) {
       localDate,
       exercises: activeWorkout.exercises,
       cardioStats: mergedCardioStats,
+      ai: aiOn(), // Settings → AI features: the server has a model rewrite the notes
     });
 
     await api.clearActiveWorkout();

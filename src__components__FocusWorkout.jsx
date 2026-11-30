@@ -42,6 +42,7 @@ import { useTheme } from '../context/ThemeContext';
 import { aggressionOf, acceptLevelUp, snoozeLevelUp } from '../lib/levelup';
 import { exerciseConfig, nextSetNow } from '../lib/autofail';
 import { CALIBRATE_MS, QUIET_MS } from '../lib/repcount';
+import { aiOn } from '../lib/ai';
 
 const MONO = 'var(--font-mono)';
 const letter = (k) => 'ABCD'[k] || String(k + 1);
@@ -1112,6 +1113,22 @@ export default function FocusWorkout({
   }, [quest, !!workout.questPlan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Old quests may still carry an AI-written script; new ones use the app's own lines (quest.js).
+  // With Settings → AI features on, a model writes fresh lines once as the quest begins
+  // (never awaited: until it lands, or if it fails, the app's lines carry on).
+  const scriptAsked = useRef(false);
+  useEffect(() => {
+    if (!aiOn() || !quest || !workout.questPlan || workout.questScript || scriptAsked.current) return;
+    scriptAsked.current = true;
+    const names = [...new Set(exercises.filter((e) => !(e.type === 'cardio' || e.sets?.[0]?.type === 'cardio')).map((e) => e.name))];
+    const boss = prof.boss?.week === weekKey() && !prof.boss.ai ? prof.boss.label : null;
+    api.questScript({ exercises: names, events: [...new Set(Object.values(workout.questPlan).map((e) => e.k))], boss })
+      .then((r) => {
+        if (!r?.script) return;
+        updateWorkout((prev) => (prev ? { ...prev, questScript: r.script } : prev));
+        if (r.script.boss) updProf((p) => (p.boss?.week === weekKey() ? { ...p, boss: { ...p.boss, ...r.script.boss, ai: true } } : p)).catch(() => {});
+      })
+      .catch(() => { /* offline or the model is busy: the app's lines carry on */ });
+  }, [quest, !!workout.questPlan, !!workout.questScript]); // eslint-disable-line react-hooks/exhaustive-deps
   const script = workout.questScript || null;
   const [qHit, setQHit] = useState(null); // { at, bi, dmg, crit, msg }
   const [qWin, setQWin] = useState(null); // { at, msg } — victory starts after the finishing hit

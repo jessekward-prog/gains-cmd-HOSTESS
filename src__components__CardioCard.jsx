@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { aiOn } from '../lib/ai';
 import { scanCardioPhoto } from '../lib/cardioocr';
 import { bloom } from '../lib/bloom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -279,7 +280,11 @@ export default function CardioCard({ exercise, exerciseIndex, onUpdateSet, onUpd
     setExtracting(true);
     try {
       // Read on the phone (lib/cardioocr.js); the photo isn't uploaded.
-      const data = await scanCardioPhoto(fileOrBlob);
+      let data = await scanCardioPhoto(fileOrBlob);
+      if (!(data.success && data.stats) && aiOn()) { // Settings → AI features: the model has a go
+        const { base64, mediaType } = await compressImage(fileOrBlob);
+        data = await api.extractCardioStats(base64, mediaType).catch(() => ({ success: false }));
+      }
       if (data.success && data.stats) {
         onUpdateSet(exerciseIndex, 0, { ...set, cardioStats: data.stats, completed: true });
         showToast('Stats read from the photo. Check them.', 'success');

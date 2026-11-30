@@ -55,7 +55,10 @@ export const saveQuest = (quest) => api.post('/api/quest', { quest });
 export const getQuestArt = () => api.get('/api/quest/art');
 export const saveQuestArt = (slot, rec) => api.put(`/api/quest/art/${slot}`, rec);
 export const deleteQuestArt = (slot) => api.del(`/api/quest/art/${slot}`);
-export const questChronicle = (workoutId, facts) => api.post('/api/quest/chronicle', { workoutId, facts });
+export const questChronicle = (workoutId, facts, ai = false) => api.post('/api/quest/chronicle', { workoutId, facts, ai });
+// Only with Settings → AI features on:
+export const questScript = (body) => api.post('/api/quest/script', body);
+export const sendChat = (messages) => api.post('/api/chat', { messages });
 export const updateAggression = (data) => api.post('/api/aggression', data);
 
 // Chat

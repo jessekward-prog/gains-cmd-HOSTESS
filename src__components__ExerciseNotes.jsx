@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { aiOn } from '../lib/ai';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as api from '../lib/api';
 import { useWorkout } from '../context/WorkoutContext';
@@ -26,8 +27,10 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
     setLoading(true);
 
     // Saved as written; no AI reply. The server's keyword rule spots pain or injury.
+    // Settings → AI features on: the model replies too, as before.
     try {
-      const data = await api.saveExerciseNote(exerciseName, exerciseTarget, text);
+      const data = aiOn() ? await api.exerciseNotes(exerciseName, exerciseTarget, text, updated.slice(-10)) : await api.saveExerciseNote(exerciseName, exerciseTarget, text);
+      if (data.success && data.response) setNotes((prev) => [...prev, { role: 'app', content: data.response }]);
       if (data.success) {
         if (data.isRecoveryFlagged) {
           setNotes((prev) => [...prev, { role: 'app', content: 'That sounds like it could affect your next session. Keep it as a recovery note? It shows on this exercise next time.' }]);

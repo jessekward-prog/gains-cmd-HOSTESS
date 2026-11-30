@@ -12,6 +12,7 @@ import useQuest from '../hooks/useQuest';
 import { aggressionOf } from '../lib/levelup';
 import { TOPICS, CARDS, cardById } from '../lib/coachkb';
 import { PERSONAL, answerPersonal, topExercises } from '../lib/coachq';
+import { aiOn } from '../lib/ai';
 
 marked.use({ gfm: true, breaks: true });
 const MONO = 'var(--font-mono)';
@@ -53,6 +54,23 @@ export default function CoachPage() {
   const [oldOpen, setOldOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const recs = useRef(undefined); // the progression engine's answer, fetched once per visit
+  const ai = aiOn(); // Settings → AI features: adds the Ask AI tab
+  const tabs = ai ? [...TOPICS, ['ai', 'Ask AI']] : TOPICS;
+  const [text, setText] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const askAi = async () => {
+    const q = text.trim();
+    if (!q || thinking) return;
+    setText(''); setThinking(true);
+    const msgs = [...log.filter((m) => m.ai).slice(-6).flatMap((m) => [{ role: 'user', content: m.q }, { role: 'assistant', content: m.a }]), { role: 'user', content: q }];
+    try {
+      const d = await api.sendChat(msgs);
+      setLog((l) => [...l, { q, a: d.success ? d.response : 'The AI did not answer. Check the server\'s AI is set up, or turn AI features off in Settings.', ai: true, at: Date.now() }].slice(-LOG_MAX));
+    } catch {
+      setLog((l) => [...l, { q, a: 'Could not reach the AI.', ai: true, at: Date.now() }].slice(-LOG_MAX));
+    }
+    setThinking(false);
+  };
   const endRef = useRef(null);
 
   useEffect(() => { api.getChatHistory().then((d) => d.success && setOld(d.messages || [])).catch(() => {}); }, []);
@@ -138,7 +156,7 @@ export default function CoachPage() {
               </div>
               <div className="mb-2 flex justify-start">
                 <div className="max-w-[88%] px-4 py-3 text-sm bg-bg-1 text-text-primary coach-prose" style={{ lineHeight: 1.5, borderRadius: '20px 20px 20px 6px' }}
-                  dangerouslySetInnerHTML={{ __html: renderText(m.a) }} />
+                  dangerouslySetInnerHTML={{ __html: (m.ai ? '<div style="font:500 9px var(--font-mono);letter-spacing:.14em;opacity:.6;margin-bottom:4px">AI</div>' : '') + renderText(m.a) }} />
               </div>
               {m.see?.length > 0 && (
                 <div className="mb-3 flex flex-wrap gap-1.5">
@@ -162,7 +180,7 @@ export default function CoachPage() {
           </div>
         ) : (
           <div className="flex gap-1.5 overflow-x-auto px-3.5 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
-            {TOPICS.map(([k, label]) => (
+            {tabs.map(([k, label]) => (
               <button key={k} type="button" onClick={() => setTopic(k)} className="flex-shrink-0 h-9 px-3.5 rounded-[12px]"
                 style={{ background: topic === k ? 'var(--color-accent)' : 'var(--color-bg-1)', color: topic === k ? 'var(--color-on-accent)' : 'var(--color-text-secondary)', font: `600 12px ${MONO}` }}>
                 {label}
@@ -171,12 +189,23 @@ export default function CoachPage() {
           </div>
         )}
         <div className="flex-1 min-h-0 overflow-y-auto px-3.5 overscroll-contain">
+          {topic === 'ai' && !askEx ? (
+            <div className="flex gap-2 items-end pb-1">
+              <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask the AI anything about your training…"
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askAi(); } }}
+                className="flex-1 min-w-0 bg-bg-1 rounded-[16px] px-4 py-3 text-sm text-text-primary placeholder:text-text-tertiary outline-none resize-none" />
+              <button type="button" onClick={askAi} disabled={thinking || !text.trim()} className="h-[50px] px-4 rounded-[16px] bg-accent font-bold text-sm disabled:opacity-40" style={{ color: 'var(--color-on-accent)' }}>
+                {thinking ? '…' : 'Ask'}
+              </button>
+            </div>
+          ) : (
           <div className="flex flex-wrap gap-1.5">
             {askEx
               ? (exercises.length ? exercises.map((n) => <Chip key={n} onClick={() => askPersonal(askEx, n)}>{n}</Chip>)
                 : <span className="text-text-tertiary text-sm px-1 py-2">No exercises logged yet.</span>)
               : items.map((it) => <Chip key={it.id} onClick={() => ask(it)}>{it.q}</Chip>)}
           </div>
+          )}
         </div>
       </div>
 

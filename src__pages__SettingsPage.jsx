@@ -14,7 +14,8 @@ import { TINTS, lvTitle, THEME_NAMES, heroesOf, defaultHeroOf } from '../lib/que
 import { exerciseNames } from '../components/ExerciseNameOptions';
 import { useWorkout } from '../context/WorkoutContext';
 import useCatalog from '../hooks/useCatalog';
-import { resolve, titleCase, autoMatch } from '../lib/catalog';
+import { resolve, titleCase, autoMatch, candidates } from '../lib/catalog';
+import { aiOn, setAi } from '../lib/ai';
 import * as api from '../lib/api';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { sensorSupported } from '../hooks/useRepSensor';
@@ -210,6 +211,8 @@ export default function SettingsPage() {
 
         <LibrarySection />
 
+        <AiSection />
+
         <Section title="Desktop layout">
           <p className="mt-2.5 mb-3 text-[13px] text-text-secondary" style={{ lineHeight: 1.5 }}>
             A big-screen planner for programs, history, progress, exercises and Auto weight rules. Opens automatically in desktop view; switch here on any device, and back with “Phone layout” in its sidebar.
@@ -315,6 +318,22 @@ function LibrarySection() {
     setBusy(null);
   };
 
+  // Settings → AI features: the names the matcher wasn't sure about go to the model, ten at a time.
+  const leftAI = open.filter((n) => !autoMatch([n], cat).links[n]);
+  const matchAI = async () => {
+    try {
+      for (let i = 0; i < leftAI.length; i += 10) {
+        setBusy(`AI matching ${i}/${leftAI.length}…`);
+        const items = leftAI.slice(i, i + 10).map((name) => ({ name, candidates: candidates(name, cat, 8).map(({ id, n, eq }) => ({ id, n, eq })) }));
+        const r = await api.suggestExerciseLinks(items);
+        await saveExerciseLinks(r.links);
+      }
+      setReview(true);
+      showToast('AI matched them. Check the list below', 'success');
+    } catch (e) { showToast('AI matching stopped: ' + e.message, 'error'); }
+    setBusy(null);
+  };
+
   return (
     <Section title="Exercise library">
       <p className="mt-2.5 mb-3 text-[13px] text-text-secondary" style={{ lineHeight: 1.5 }}>
@@ -323,6 +342,11 @@ function LibrarySection() {
       {open.length > 0 && (
         <button onClick={matchAuto} disabled={!!busy} className="w-full h-12 rounded-[15px] bg-accent font-bold text-sm disabled:opacity-60" style={{ color: 'var(--color-on-accent)' }}>
           {busy || `Match ${open.length} automatically`}
+        </button>
+      )}
+      {aiOn() && leftAI.length > 0 && (
+        <button onClick={matchAI} disabled={!!busy} className="mt-2 w-full h-12 rounded-[15px] bg-bg-2 text-text-primary font-bold text-sm disabled:opacity-60">
+          Match the other {leftAI.length} with AI
         </button>
       )}
       {names.length > 0 && (
@@ -377,6 +401,27 @@ function QuestAnimations() {
         ))}
       </div>
     </Collapse>
+  );
+}
+
+// Settings → AI features. Off by default; see lib/ai.js for what comes back.
+function AiSection() {
+  const [on, setOn] = useState(aiOn);
+  const flip = () => { setAi(!on); setOn(!on); };
+  return (
+    <Section title="AI features">
+      <button onClick={flip} role="switch" aria-checked={on} className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-bg-2 text-left">
+        <span className="flex-1 min-w-0">
+          <span className="block text-[13px] font-bold text-text-primary">Use an AI model</span>
+          <span className="block text-text-tertiary" style={{ font: `400 10px/1.5 ${MONO}` }}>
+            Off: everything works by rules on your own data, and nothing is sent to an AI. On: adds the AI versions back next to them: Coach's Ask AI tab, AI-written coach notes, quest lines and chronicles, the AI program builder, describe-it Remix, AI replies to notes, AI library matching, and an AI read of cardio photos when the on-phone read finds nothing. Needs the server's AI to be set up.
+          </span>
+        </span>
+        <span className="flex-shrink-0 w-10 h-6 rounded-full relative transition-colors" style={{ background: on ? 'var(--color-accent)' : 'var(--color-bg-3)' }}>
+          <span className="absolute top-1 w-4 h-4 rounded-full bg-white transition-all" style={{ left: on ? 20 : 4 }} />
+        </span>
+      </button>
+    </Section>
   );
 }
 

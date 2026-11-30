@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
+import { aiOn } from '../lib/ai';
 import { takeShare } from '../lib/share';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -956,8 +957,18 @@ export default function ProgramsPage({ onNavigate }) {
     setRemixName('');
   }, []);
 
-  const handleRemix = useCallback(() => {
+  const handleRemix = useCallback(async () => {
     if (!remixInstruction || !remixTarget) return;
+    if (remixMode === 'ai') { // Settings → AI features: describe it, a model applies it
+      try {
+        const r = await api.remixWorkout(remixTarget.workout, remixInstruction.trim(), 'edit');
+        if (!r.success || !Array.isArray(r.exercises)) throw new Error(r.error || 'The AI returned an unexpected format');
+        setRemixResult({ exercises: r.exercises, changeDescription: r.changeDescription || '' });
+        const base = (remixTarget.workout.variationOf || remixTarget.workout.name).replace(/\s*\(Variation\s*\d+\)\s*$/i, '').trim();
+        setRemixName(base + ' — ' + (r.shortLabel || remixInstruction.trim().slice(0, 30)));
+      } catch (e) { showCenterModal('AI remix failed', e.message, 'error'); }
+      return;
+    }
     const lib = (n) => (cat ? guess(n, settings?.exerciseLinks || {}, cat) : null);
     const opt = remixMode === 'shorten' ? { mode: 'shorten', minutes: Number(remixInstruction) } : { mode: remixMode, focus: remixInstruction };
     const result = remix(remixTarget.workout, opt, lib);
@@ -1490,9 +1501,12 @@ export default function ProgramsPage({ onNavigate }) {
               </div>
 
               <div className="flex flex-col gap-2">
-                <div className="text-[10px] font-mono text-text-tertiary uppercase tracking-wider">{remixMode === 'shorten' ? 'Fit it into' : 'Focus on'}</div>
+                <div className="text-[10px] font-mono text-text-tertiary uppercase tracking-wider">{remixMode === 'shorten' ? 'Fit it into' : remixMode === 'ai' ? 'What should change' : 'Focus on'}</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(remixMode === 'shorten' ? [30, 40, 45, 60].map((m) => [String(m), `${m} min`]) : FOCUS.map((f) => [f.id, f.label])).map(([v, label]) => (
+                  {remixMode === 'ai' ? (
+                    <input type="text" value={remixInstruction} onChange={(e) => setRemixInstruction(e.target.value)} placeholder="e.g. swap rows for pull-ups, keep it to 40 min"
+                      className="w-full bg-bg-0 border border-border rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-accent/50" />
+                  ) : (remixMode === 'shorten' ? [30, 40, 45, 60].map((m) => [String(m), `${m} min`]) : FOCUS.map((f) => [f.id, f.label])).map(([v, label]) => (
                     <button key={v} type="button" onClick={() => setRemixInstruction(v)}
                       className="px-3 h-9 rounded-xl text-sm font-semibold"
                       style={{ background: remixInstruction === v ? 'var(--color-accent)' : 'var(--color-bg-2)', color: remixInstruction === v ? 'var(--color-on-accent)' : 'var(--color-text-primary)' }}>{label}</button>
@@ -1500,6 +1514,13 @@ export default function ProgramsPage({ onNavigate }) {
                 </div>
               </div>
               <p className="text-[10px] font-mono text-text-tertiary">To add or remove exercises yourself, edit the workout.</p>
+              {aiOn() && (
+                <button type="button" onClick={() => { setRemixMode('ai'); setRemixInstruction(''); }}
+                  className={`w-full text-left px-3 py-3 rounded-xl border transition-colors ${remixMode === 'ai' ? 'border-accent/50 bg-accent-muted' : 'border-border bg-bg-2'}`}>
+                  <div className={`text-xs font-semibold font-display mb-0.5 ${remixMode === 'ai' ? 'text-accent' : 'text-text-primary'}`}>Describe it (AI)</div>
+                  <div className="text-[10px] text-text-secondary font-mono leading-relaxed">Type what you want and an AI model rewrites the workout.</div>
+                </button>
+              )}
 
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={resetRemix} className="flex-1">Cancel</Button>

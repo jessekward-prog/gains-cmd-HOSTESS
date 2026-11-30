@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import useBackHandler from '../hooks/useBackHandler';
 import { Window } from './Modal';
+import { aiOn } from '../lib/ai';
 import { useHaptics } from '../hooks/useHaptics';
 import * as api from '../lib/api';
 import { TAGS, blockName, buildBlocks, fmtW, mmss } from '../lib/focus';
@@ -493,7 +494,7 @@ function QuestChest({ exercises, questKey, workoutId }) {
     const events = exercises.flatMap((e) => (e.sets || []).filter((x) => x.qe?.st === 'accepted' && x.qe.ok).map((x) => `${EVENTS[x.qe.k]?.title.toLowerCase()} on ${e.name}`));
     const facts = { crits: session.crits, xp: session.xp, level: prof.lvl, loot: loot?.label, events: events.join('; ') || null,
       boss: prof.bossBeat === weekKey() ? `defeated the weekly boss ${prof.boss?.name}` : null };
-    api.questChronicle(workoutId, facts).then((r) => setTale(r.chronicle || '')).catch(() => setTale(''));
+    api.questChronicle(workoutId, facts, aiOn()).then((r) => setTale(r.chronicle || '')).catch(() => setTale(''));
   }, [workoutId]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>

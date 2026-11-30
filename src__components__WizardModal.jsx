@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { aiOn } from '../lib/ai';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWorkout } from '../context/WorkoutContext';
 import { useToast } from '../context/ToastContext';
@@ -62,6 +63,24 @@ export default function WizardModal({ open, onClose }) {
     }
     setGenerating(false);
   }, [answers, seed, settings, reloadPrograms, reloadSettings, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Settings → AI features: the old AI builder, from the same answers.
+  const handleGenerateAI = useCallback(async () => {
+    setGenerating(true);
+    try {
+      const eq = Object.entries(equipment).filter(([, v]) => v).map(([k]) => k).join(', ');
+      const desc = `Program: ${name}\nSplit: ${split}\nFrequency: ${days} days/week\nDuration: ${duration} min/session\nEquipment: ${eq}\nGoal: ${goal}\nRep Range: ${repRange}\nExperience: ${experience}\nTraining Preference: ${trainingPref}\nIntensity: ${intensity}\nCardio: ${cardio}\nSets per Exercise: ${setsPerExercise}\nRest Time: ${restTime}`
+        + (avoidExercises.trim() ? `\nExercises to Avoid: ${avoidExercises}` : '') + (preferredExercises.trim() ? `\nPreferred Exercises: ${preferredExercises}` : '');
+      const r = await fetch('/api/generate-program', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ name, description: desc }) });
+      const data = await r.json();
+      if (!data.success || !data.program) throw new Error(data.error || 'The AI did not return a program');
+      await api.createProgram(data.program.name, data.program.workouts);
+      await reloadPrograms();
+      showToast('Program created by AI', 'success');
+      handleClose();
+    } catch (e) { showToast('AI: ' + e.message, 'error'); }
+    setGenerating(false);
+  }, [name, split, days, duration, equipment, goal, repRange, experience, trainingPref, intensity, cardio, setsPerExercise, restTime, avoidExercises, preferredExercises, reloadPrograms, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleClose = useCallback(() => {
     setStep(0);
@@ -235,6 +254,9 @@ export default function WizardModal({ open, onClose }) {
                 <button type="button" onClick={() => setSeed((n) => n + 1)} className="px-3 h-9 rounded-xl bg-bg-2 text-sm font-semibold">↻ Shuffle</button>
               </div>
               <p className="text-xs font-mono text-text-tertiary -mt-1">Built from your answers. Shuffle for other picks; you can edit everything after it's created.</p>
+              {aiOn() && (
+                <button type="button" onClick={handleGenerateAI} disabled={generating} className="h-10 rounded-xl bg-bg-2 text-sm font-semibold disabled:opacity-50">Let AI build it instead</button>
+              )}
               {preview.workouts.map((w) => (
                 <div key={w.name} className="rounded-xl bg-bg-2 p-3">
                   <div className="font-semibold text-sm mb-1.5">{w.name}</div>
