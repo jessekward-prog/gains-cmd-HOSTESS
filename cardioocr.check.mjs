@@ -58,6 +58,15 @@ assert.equal(s.duration, '25 min');
 assert.equal(s.totalCalories, '300');
 assert.equal(s.avgHeartRate, undefined);
 
+// A speed is not a distance; with no time label, the longest non-pace clock is the time
+s = parseCardioText('Bike\nSpeed 28.5 km/h\nTime 30:00\nDistance 14.2 km\nCal 310 kcal');
+assert.equal(s.distance, '14.2 km');
+s = parseCardioText('Treadmill 10.0 mph 1.2 mi');
+assert.equal(s.distance, '1.2 mi');
+s = parseCardioText('Run\n5.00 km\n5:30 /km\n27:30');
+assert.equal(s.duration, '27:30');
+assert.equal(s.avgPace, '5:30 /km');
+
 // Nothing usable → null (the app then says so, rather than saving junk)
 assert.equal(parseCardioText(''), null);
 assert.equal(parseCardioText('Hello world\nNice photo'), null);

@@ -7,6 +7,7 @@ import * as api from '../lib/api';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExportForAI from '../components/ExportForAI';
 import { useWorkout } from '../context/WorkoutContext';
+import { useAuth } from '../context/AuthContext';
 import useCatalog from '../hooks/useCatalog';
 import useQuest from '../hooks/useQuest';
 import { aggressionOf } from '../lib/levelup';
@@ -16,9 +17,10 @@ import { aiOn } from '../lib/ai';
 
 marked.use({ gfm: true, breaks: true });
 const MONO = 'var(--font-mono)';
-const LOG_KEY = 'gains-coach-log';
+// Kept per account: answers quote your own log, so another account on this device mustn't see them.
+const logKey = (uid) => `gains-coach-log:${uid || 'anon'}`;
 const LOG_MAX = 40;
-const readLog = () => { try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { return []; } };
+const readLog = (uid) => { try { localStorage.removeItem('gains-coach-log'); return JSON.parse(localStorage.getItem(logKey(uid)) || '[]'); } catch { return []; } };
 
 function renderText(text) {
   const safe = String(text || '').replace(/</g, '&lt;');
@@ -47,7 +49,8 @@ export default function CoachPage() {
   const { workoutHistory, programs, settings } = useWorkout();
   const cat = useCatalog();
   const { prof } = useQuest();
-  const [log, setLog] = useState(readLog);
+  const { user } = useAuth();
+  const [log, setLog] = useState(() => readLog(user?.id));
   const [topic, setTopic] = useState('you');
   const [askEx, setAskEx] = useState(null); // a personal question waiting for its exercise
   const [old, setOld] = useState([]); // the earlier AI chat, read-only
@@ -74,7 +77,7 @@ export default function CoachPage() {
   const endRef = useRef(null);
 
   useEffect(() => { api.getChatHistory().then((d) => d.success && setOld(d.messages || [])).catch(() => {}); }, []);
-  useEffect(() => { try { localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-LOG_MAX))); } catch { /* private mode */ } }, [log]);
+  useEffect(() => { try { localStorage.setItem(logKey(user?.id), JSON.stringify(log.slice(-LOG_MAX))); } catch { /* private mode */ } }, [log]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [log.length]);
 
   const push = (q, a, see = []) => setLog((l) => [...l, { q, a, see, at: Date.now() }].slice(-LOG_MAX));
@@ -131,7 +134,7 @@ export default function CoachPage() {
           <div className="mb-3">
             <button onClick={() => setOldOpen((o) => !o)} className="w-full flex items-center gap-2 px-1 py-2 text-left text-text-tertiary" style={{ font: `500 11px ${MONO}`, letterSpacing: '.08em' }}>
               <span className="inline-block transition-transform" style={{ transform: oldOpen ? 'rotate(90deg)' : 'none' }}>›</span>
-              EARLIER AI CHATS ({old.length})
+              AI CHATS SAVED ON YOUR ACCOUNT ({old.length})
             </button>
             {oldOpen && old.map((m, i) => (
               <div key={i} className={`mb-2 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>

@@ -28,6 +28,14 @@ function firstMatch(lines, labelRe, valueRe, pick = (m) => m[1]) {
   return null;
 }
 
+// With no "time" label, the workout time is the longest clock on screen that
+// isn't a pace (a pace reads "5:30 /km").
+function longestTime(text) {
+  const secs = (t) => t.split(':').reduce((a, x) => a * 60 + Number(x), 0);
+  const all = [...text.matchAll(/\b(\d{1,2}:\d{2}(?::\d{2})?)\b(?!\s*["”']?\s*(?:\/|per)\s*(?:km|mi))/gi)].map((m) => m[1]);
+  return all.sort((a, b) => secs(b) - secs(a))[0] || null;
+}
+
 /** { activityType, duration, distance, avgPace, activeCalories, totalCalories, avgHeartRate, maxHeartRate, source } or null. */
 export function parseCardioText(raw) {
   const text = clean(raw);
@@ -40,9 +48,10 @@ export function parseCardioText(raw) {
   const TIME = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/;
   out.duration = firstMatch(lines, /time|duration|elapsed|workout|total/i, TIME)
     || (text.match(/\b(\d{1,3})\s*min(ute)?s?\b/i) ? `${text.match(/\b(\d{1,3})\s*min(ute)?s?\b/i)[1]} min` : null)
-    || (text.match(TIME) || [])[1] || null;
+    || longestTime(text);
 
-  const dist = text.match(/(\d+(?:[.,]\d+)?)\s*(km|kilomet\w*|mi\b|miles?)/i);
+  // Not a speed: "28.5 km/h", "17 mph".
+  const dist = text.match(/(\d+(?:[.,]\d+)?)\s*(km|kilomet\w*|mi\b|miles?)(?!\s*(?:\/\s*h|ph|per hour))/i);
   if (dist) out.distance = `${num(dist[1])} ${/^k/i.test(dist[2]) ? 'km' : 'mi'}`;
 
   const pace = text.match(/(\d{1,2}[:'’]\d{2})["”]?\s*(?:\/|per)\s*(km|mi)/i) || firstMatch(lines, /pace/i, /(\d{1,2}[:'’]\d{2})/, (m) => [m[0], m[1], null]);

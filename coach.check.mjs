@@ -90,4 +90,11 @@ assert.equal(tale, questChronicle({ quest: 'Push Day', duration: 48, seed: 7,
   exercises: [ex('Bench Press', [set(80, 8), set(85, 6)]), ex('Assisted Dip', [set(25, 10)]), { name: 'Push-up', sets: [{ weight: '', reps: '20', completed: true }] }, ex('Skipped', [{ weight: '50', reps: '5', completed: false }])],
   facts: { crits: 2, xp: 1240, loot: 'XP pouch', events: 'a weak point on Bench Press', boss: 'defeated the weekly boss The Breastplate Golem' } }), 'same seed, same tale');
 assert.ok(questChronicle().length > 0);
+// Timed, BFR, interval and untyped failure sets are done sets, not unlogged ones
+n = coachNotes({ workoutName: 'Core', seed: 13, exercises: [
+  { name: 'Plank', targetSets: 3, sets: [1, 2, 3].map(() => ({ type: 'timed', timedSec: 60, reps: '', completed: true })) },
+  { name: 'Leg Press', targetSets: 2, sets: [{ weight: '100', reps: 'failure', completed: true }, { weight: '100', reps: 'failure', completed: true }] },
+  { name: 'BFR Curl', targetSets: 2, sets: [{ type: 'bfr', weight: '10', reps: '', completed: true }, { type: 'bfr', weight: '10', reps: '', completed: false }] }] });
+assert.match(n.summary, /6 sets across 3 exercises/, n.summary);
+assert.match(n.recommendation, /^1 planned set of BFR Curl went unlogged/, n.recommendation);
 console.log('coach.check: ok');

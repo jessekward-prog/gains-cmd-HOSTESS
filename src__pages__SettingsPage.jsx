@@ -319,7 +319,8 @@ function LibrarySection() {
   };
 
   // Settings → AI features: the names the matcher wasn't sure about go to the model, ten at a time.
-  const leftAI = open.filter((n) => !autoMatch([n], cat).links[n]);
+  // Only worked out with AI on: the fuzzy matcher scans the whole library per name.
+  const leftAI = aiOn() ? autoMatch(open, cat).left : [];
   const matchAI = async () => {
     try {
       for (let i = 0; i < leftAI.length; i += 10) {

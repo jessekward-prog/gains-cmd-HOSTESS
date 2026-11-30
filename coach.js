@@ -38,6 +38,9 @@ const TIPS = [
 function doneSets(ex) {
   return (ex?.sets || []).filter((s) => s && s.completed && num(s.reps) != null && num(s.reps) > 0);
 }
+/** Every set ticked off, whatever it holds: timed, BFR and interval sets have no
+ *  reps, and an untyped failure set reads 'failure'. These count as done. */
+const loggedSets = (ex) => (ex?.sets || []).filter((s) => s && s.completed);
 const volumeOf = (ex) => doneSets(ex).reduce((a, s) => a + (num(s.weight) || 0) * num(s.reps), 0);
 // For "more/less than last time": an assisted lift's kilos are help, not load, so less is harder.
 const loadOf = (exs) => exs.filter((e) => !isAssisted(e.name)).reduce((a, e) => a + volumeOf(e), 0);
@@ -88,7 +91,8 @@ function topSet(ex) {
 function coachNotes({ workoutName = 'Workout', exercises = [], duration = 0, history = [], groups = [], tone = 'encouraging', seed = '' } = {}) {
   const pick = picker(seed);
   const exs = (exercises || []).filter((e) => e && e.name);
-  const sets = exs.reduce((a, e) => a + doneSets(e).length, 0);
+  const isCardioEx = (e) => e.type === 'cardio' || e.sets?.[0]?.type === 'cardio';
+  const sets = exs.reduce((a, e) => a + (isCardioEx(e) ? 0 : loggedSets(e).length), 0);
   const vol = exs.reduce((a, e) => a + volumeOf(e), 0);
   const sorted = [...history].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const prev = sorted.find((h) => h.workout_name === workoutName);
@@ -96,9 +100,10 @@ function coachNotes({ workoutName = 'Workout', exercises = [], duration = 0, his
   const load = loadOf(exs), prevLoad = loadOf(prevExs);
 
   // Summary: what was done, and against last time.
-  const cardio = exs.filter((e) => e.type === 'cardio' || e.sets?.[0]?.type === 'cardio');
-  let what = sets
-    ? `${sets} set${sets === 1 ? '' : 's'} across ${exs.length - cardio.length} exercise${exs.length - cardio.length === 1 ? '' : 's'}`
+  const cardio = exs.filter(isCardioEx);
+  const lifted = exs.filter((e) => !cardio.includes(e) && loggedSets(e).length).length;
+  let what = sets && lifted
+    ? `${sets} set${sets === 1 ? '' : 's'} across ${lifted} exercise${lifted === 1 ? '' : 's'}`
     : cardio.length ? `${cardio.length} cardio block${cardio.length === 1 ? '' : 's'}` : 'A short session';
   if (duration) what += ` in ${duration} min`;
   if (vol > 0) what += `, ${kg(vol)} kg moved`;
@@ -149,7 +154,7 @@ function coachNotes({ workoutName = 'Workout', exercises = [], duration = 0, his
   for (const e of exs) {
     if (cardio.includes(e)) continue;
     const plan = num(e.targetSets) || (e.sets || []).filter((s) => s.type !== 'drop').length;
-    const did = doneSets(e).filter((s) => s.type !== 'drop').length;
+    const did = loggedSets(e).filter((s) => s.type !== 'drop').length;
     if (plan && did < plan) {
       const n = plan - did;
       recommendation = `${n} planned set${n === 1 ? '' : 's'} of ${e.name} went unlogged. Finish ${n === 1 ? 'it' : 'them'} next time, or trim the plan to what you actually do.`;

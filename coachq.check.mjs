@@ -47,6 +47,11 @@ assert.match(a('levelUp', { recs: null }), /Couldn’t reach/);
 assert.match(a('hero', { prof: { lvl: 4, xp: 300, quests: 7, crits: 12, vol: 5000, packs: 2 } }), /level 4/);
 assert.deepEqual(Q.topExercises(history).slice(0, 2), ['Bench Press', 'Assisted Dip']);
 
+// Timed and untyped failure sets show in "last workout"
+const h2 = [W('2026-11-30', 'Core', [{ name: 'Plank', sets: [{ type: 'timed', timedSec: 60, reps: '', completed: true }] }, { name: 'Leg Press', sets: [{ weight: '100', reps: 'failure', completed: true }] }])];
+const last2 = Q.answerPersonal('last', { history: h2, programs, now });
+assert.match(last2, /Plank: 60s/); assert.match(last2, /Leg Press: 100 kg to failure/);
+
 // Nothing crashes or prints junk on an empty account, for every button
 for (const p of Q.PERSONAL) {
   const t = Q.answerPersonal(p.id, { history: [], programs: [], now, exercise: 'Bench Press' });

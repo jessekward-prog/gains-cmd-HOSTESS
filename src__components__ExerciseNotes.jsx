@@ -33,7 +33,8 @@ export default function ExerciseNotes({ exerciseName, exerciseTarget, onClose })
       if (data.success && data.response) setNotes((prev) => [...prev, { role: 'app', content: data.response }]);
       if (data.success) {
         if (data.isRecoveryFlagged) {
-          setNotes((prev) => [...prev, { role: 'app', content: 'That sounds like it could affect your next session. Keep it as a recovery note? It shows on this exercise next time.' }]);
+          // The AI reply (AI features on) already asks this; otherwise the app does.
+          if (!data.response) setNotes((prev) => [...prev, { role: 'app', content: 'That sounds like it could affect your next session. Keep it as a recovery note? It shows on this exercise next time.' }]);
           setRecoveryOffer(text);
         } else setRecoveryOffer(null);
       }

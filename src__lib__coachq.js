@@ -91,9 +91,11 @@ const ANSWERS = {
   last({ sessions, now }) {
     const w = sessions[0];
     if (!w) return NONE;
-    const exs = parse(w.exercises).filter((e) => doneSets(e).length || isCardio(e));
+    // Every ticked set, including timed/BFR/interval ones (no reps) and untyped failure sets.
+    const shown = (e, s) => (s.timedSec && !num(s.reps) ? `${s.timedSec}s` : s.reps === 'failure' ? `${num(s.weight) > 0 ? `${fmt(num(s.weight))} kg ` : ''}to failure` : num(s.reps) > 0 ? setText(e.name, s) : 'done');
+    const exs = parse(w.exercises).filter((e) => isCardio(e) || (e?.sets || []).some((s) => s?.completed));
     return [`Your last workout was **${w.workout_name}** on ${nice(w.date)} (${daysAgo(day(w.date), now)}).`, '',
-      ...exs.map((e) => `- ${e.name}: ${isCardio(e) ? 'cardio' : doneSets(e).map((s) => setText(e.name, s)).join(', ')}`)].join('\n');
+      ...exs.map((e) => `- ${e.name}: ${isCardio(e) ? 'cardio' : e.sets.filter((s) => s?.completed && s.type !== 'drop').map((s) => shown(e, s)).join(', ')}`)].join('\n');
   },
 
   next({ sessions, programs }) {
