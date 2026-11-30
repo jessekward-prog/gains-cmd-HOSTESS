@@ -1,7 +1,7 @@
 // node coach.check.mjs — coach notes written by code: right facts, never weight advice.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { coachNotes } = createRequire(import.meta.url)('./coach.js');
+const { coachNotes, questChronicle } = createRequire(import.meta.url)('./coach.js');
 
 const set = (weight, reps, extra = {}) => ({ weight: String(weight), reps: String(reps), completed: true, ...extra });
 const ex = (name, sets, extra = {}) => ({ name, sets, targetSets: sets.length, ...extra });
@@ -72,4 +72,22 @@ assert.match(n.recommendation, /^Legs last trained 9 days ago/);
 // Singular wording
 n = coachNotes({ workoutName: 'Push', history, seed: 12, exercises: [{ name: 'Bench Press', targetSets: 2, sets: [set(80, 8), { weight: '80', reps: '8', completed: false }] }] });
 assert.match(n.recommendation, /Finish it next time/);
+// Quest chronicle: only the facts' numbers, singular wording, nothing on empty input
+const tale = questChronicle({ quest: 'Push Day', duration: 48, seed: 7,
+  exercises: [ex('Bench Press', [set(80, 8), set(85, 6)]), ex('Assisted Dip', [set(25, 10)]), { name: 'Push-up', sets: [{ weight: '', reps: '20', completed: true }] }, ex('Skipped', [{ weight: '50', reps: '5', completed: false }])],
+  facts: { crits: 2, xp: 1240, loot: 'XP pouch', events: 'a weak point on Bench Press', boss: 'defeated the weekly boss The Breastplate Golem' } });
+assert.match(tale, /^.*Push Day/);
+assert.match(tale, /85 kg for 6/);
+assert.match(tale, /Assisted Dip/);
+assert.doesNotMatch(tale, /25 kg/, 'assisted kilos are help, not a blow');
+assert.doesNotMatch(tale, /Skipped/, 'uncompleted exercises are not battles');
+assert.doesNotMatch(tale, /\b1 rounds\b/);
+assert.match(tale, /2 critical hits|2 times the blow|your 2 critical/);
+assert.match(tale, /The Breastplate Golem/);
+assert.match(tale, /1,240 XP, plus XP pouch from the chest/);
+assert.doesNotMatch(tale, /\{|\}|undefined|NaN/);
+assert.equal(tale, questChronicle({ quest: 'Push Day', duration: 48, seed: 7,
+  exercises: [ex('Bench Press', [set(80, 8), set(85, 6)]), ex('Assisted Dip', [set(25, 10)]), { name: 'Push-up', sets: [{ weight: '', reps: '20', completed: true }] }, ex('Skipped', [{ weight: '50', reps: '5', completed: false }])],
+  facts: { crits: 2, xp: 1240, loot: 'XP pouch', events: 'a weak point on Bench Press', boss: 'defeated the weekly boss The Breastplate Golem' } }), 'same seed, same tale');
+assert.ok(questChronicle().length > 0);
 console.log('coach.check: ok');

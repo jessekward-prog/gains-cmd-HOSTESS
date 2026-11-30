@@ -442,7 +442,7 @@ export function eventBonus(ex, s, kind) {
   return { xp: Math.round(base * ((e.xp || 1) - 1)), crit: e.crit ? 1 : 0, pack: e.pack || 0 };
 }
 
-// Fallback wording (the AI writes fresh lines when it can).
+// Battle wording. Old saved quests may still carry an AI-written questScript; new ones use these.
 export const EVENT_LINES = {
   shield: ['The beast hides behind a shield. Wear it down with a flurry!', 'A rune-shield flares. Chip at it, again and again.', 'Steel raised! Quick light blows will crack it.'],
   enraged: ['It charges in a rage! Meet it with quick, light strikes.', 'Enraged, it lunges. Stay nimble.', 'Fury makes it reckless. Out-pace it.'],
@@ -459,6 +459,45 @@ export const VICTORY_LINES = ['{name} crumbles under {kg} kg!', '{kg} kg moved. 
   'Your {sets} blows were too much for {name}.', '{name} drops its guard and its dignity.', 'Victory over {name}!'];
 export const REST_LINES = ['Breathe. The next blow lands harder rested.', 'Shake it out. Your grip will thank you.', 'Sip water, steady your stance.',
   'The monster circles. Rest while it does.', 'Reset your setup before you strike again.'];
+// The monster's rest taunt wraps a real form tip, picked by the exercise's
+// library target (catalog.json `t`). Each tip is an -ing phrase, because the
+// line reads "Even <tip> won't help you now."
+export const TARGET_TIPS = {
+  pectorals: ['pinning your shoulder blades back', 'keeping your wrists stacked over your elbows', 'touching the same spot every rep', 'driving your feet into the floor'],
+  'upper back': ['pulling with your elbows, not your hands', 'squeezing your shoulder blades together', 'keeping your chest proud', 'pausing at the top of the row'],
+  lats: ['pulling your elbows to your back pockets', 'leading with your chest', 'letting your arms fully stretch', 'keeping your shoulders down'],
+  delts: ['keeping your ribs down', 'leading with your elbows', 'stopping just above shoulder height', 'keeping your traps quiet'],
+  biceps: ['pinning your elbows to your sides', 'lowering for a slow three count', 'keeping your hips still', 'squeezing hard at the top'],
+  triceps: ['locking your elbows in place', 'finishing every rep at full lockout', 'keeping your upper arms still', 'controlling the stretch'],
+  forearms: ['squeezing the bar like you mean it', 'moving only at the wrist', 'controlling the way down'],
+  quads: ['pushing your knees out over your toes', 'staying tall through your chest', 'hitting full depth', 'driving through your whole foot'],
+  hamstrings: ['hinging at the hips', 'keeping a soft bend in your knees', 'feeling the stretch before you stand', 'keeping the bar close'],
+  glutes: ['driving through your heels', 'squeezing hard at the top', 'keeping your ribs down', 'keeping your lower back neutral'],
+  calves: ['pausing at the bottom stretch', 'rising all the way onto your toes', 'slowing the way down'],
+  abs: ['bracing like you are about to be punched', 'breathing out as you crunch', 'keeping your neck relaxed', 'keeping your lower back flat'],
+  spine: ['keeping a neutral spine', 'bracing your core first', 'moving slow and controlled'],
+  traps: ['shrugging straight up, not rolling', 'holding the squeeze at the top'],
+  adductors: ['controlling the squeeze', 'keeping your hips steady'],
+  abductors: ['pushing out with control', 'keeping your hips steady'],
+  'serratus anterior': ['reaching your shoulder blades forward', 'keeping your arms long'],
+  'levator scapulae': ['keeping your neck relaxed', 'moving slow and controlled'],
+};
+const TIPS_ANY = ['keeping perfect form', 'controlling every rep', 'bracing before you lift', 'owning the way down'];
+/** Two rest taunts for an exercise with library target `t` (any for an unknown one). */
+export function tauntsFor(t, seed = '') {
+  const tips = TARGET_TIPS[t] || TIPS_ANY;
+  const tip = tips[Math.floor(seeded(`${seed}|tip`) * tips.length)];
+  return [`Even ${tip} won't help you now.`, `Even ${tip} won't save you from me.`];
+}
+
+// The weekly boss's battle cry, by the muscle it stands for.
+export const BOSS_CRIES = {
+  chest: 'Your bench has gathered dust. Mine has not.', upperBack: 'You forgot your back. I never forget.',
+  deltoids: 'Your shoulders sag. I will press you into the ground.', quadriceps: 'Skipped leg day? I have been waiting.',
+  hamstring: 'The back of your legs is mine to break.', gluteal: 'Your hips are soft. I am not.',
+  biceps: 'Your arms are idle. I curl mountains.', triceps: 'Push me if you can. You cannot.', abs: 'Your core is hollow. I fill it with fear.',
+};
+
 /** Fill a victory template — only {name} {kg} {sets} survive; anything else is dropped. */
 export const fillLine = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : ''));
 

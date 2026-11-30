@@ -321,3 +321,19 @@ console.log('boss checks passed');
   assert.match(Q.rollLoot(own, 0, seq(0.99, 0.1, 0)).label, /XP$/); // none left to win
   console.log('border checks passed');
 }
+
+// Rest taunts and boss cries are the app's own lines now (no AI script).
+{
+  const cat = JSON.parse((await import('node:fs')).readFileSync('src__lib__catalog.json', 'utf8'));
+  for (const t of new Set(cat.map((e) => e.t))) {
+    if (t === 'cardiovascular system') continue;
+    assert.ok(Q.TARGET_TIPS[t], `no tips for catalog target "${t}"`);
+  }
+  for (const tips of Object.values(Q.TARGET_TIPS)) for (const tip of tips) assert.match(tip, /^[a-z]+ing\b/, `tip must read "Even <tip>…": ${tip}`);
+  const [a, b] = Q.tauntsFor('pectorals', 'q1|Bench Press');
+  assert.match(a, /^Even .+ won't help you now\.$/); assert.match(b, /won't save you from me\.$/);
+  assert.deepEqual(Q.tauntsFor('pectorals', 'q1|Bench Press'), Q.tauntsFor('pectorals', 'q1|Bench Press'));
+  assert.match(Q.tauntsFor(undefined, 'x')[0], /^Even .+ing\b/);
+  for (const r of Q.BOSS_REGIONS) assert.ok(Q.BOSS_CRIES[r], `no cry for boss region ${r}`);
+  console.log('taunt + boss cry checks passed');
+}

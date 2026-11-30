@@ -30,7 +30,7 @@ import RepScope, { RepTag, repTracking } from './RepScope';
 import useQuest, { readTint, readScanlines, readScrolls, readQuestFx } from '../hooks/useQuest';
 import {
   monsterOf, questSession, blockXp, addXp, unlocks, xpMult, setDamage, isCrit, topRep, landsOf, comboXp,
-  EVENTS, EVENT_LINES, VICTORY_LINES, REST_LINES, planEvents, eventLoad, eventDone, seeded, fillLine, weekKey,
+  EVENTS, EVENT_LINES, VICTORY_LINES, REST_LINES, tauntsFor, BOSS_CRIES, planEvents, eventLoad, eventDone, seeded, fillLine, weekKey,
   recordBossFight, BOSS_GROUPS, BOSS_GROUP_SETS, bossSprite, TINTS, titleCase, ASSET,
 } from '../lib/quest';
 import useCatalog from '../hooks/useCatalog';
@@ -1111,22 +1111,7 @@ export default function FocusWorkout({
     updateWorkout((prev) => (prev && !prev.questPlan ? { ...prev, questPlan: plan } : prev));
   }, [quest, !!workout.questPlan]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Flavour text from the local AI, written once when the quest begins and kept
-  // on the workout. Never awaited: until (or unless) it lands, the app's own lines are used.
-  const scriptAsked = useRef(false);
-  useEffect(() => {
-    if (!quest || !workout.questPlan || workout.questScript || scriptAsked.current) return;
-    scriptAsked.current = true;
-    const names = [...new Set(exercises.filter((e) => !(e.type === 'cardio' || e.sets?.[0]?.type === 'cardio')).map((e) => e.name))];
-    const boss = prof.boss?.week === weekKey() && !prof.boss.ai ? prof.boss.label : null;
-    api.questScript({ exercises: names, events: [...new Set(Object.values(workout.questPlan).map((e) => e.k))], boss })
-      .then((r) => {
-        if (!r?.script) return;
-        updateWorkout((prev) => (prev ? { ...prev, questScript: r.script } : prev));
-        if (r.script.boss) updProf((p) => (p.boss?.week === weekKey() ? { ...p, boss: { ...p.boss, ...r.script.boss, ai: true } } : p)).catch(() => {});
-      })
-      .catch(() => { /* offline or the model is busy — the built-in lines carry on */ });
-  }, [quest, !!workout.questPlan, !!workout.questScript]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Old quests may still carry an AI-written script; new ones use the app's own lines (quest.js).
   const script = workout.questScript || null;
   const [qHit, setQHit] = useState(null); // { at, bi, dmg, crit, msg }
   const [qWin, setQWin] = useState(null); // { at, msg } — victory starts after the finishing hit
@@ -1633,7 +1618,9 @@ export default function FocusWorkout({
   // Quest phase: victory → hit → setting off → rest/walk → encounter → battle.
   let qPhase = 'battle', qT = 0, qStart = 0, qMsg = '', taunt = null;
   // The rest scroll: the monster's taunt (wrapping a real form tip) when the script has one.
-  const tauntLines = script?.rest?.[ex.name]?.length ? script.rest[ex.name] : null;
+  const qCat = useCatalog();
+  const tauntLines = script?.rest?.[ex.name]?.length ? script.rest[ex.name]
+    : quest && qCat ? tauntsFor(guess(ex.name, wsSettings?.exerciseLinks || {}, qCat)?.t, `${qKey}|${ex.name}`) : null;
   const restLine = quest && readScrolls() ? ((l) => l[Math.floor(seeded(`${qKey}|${ci}|${fi}|rest`) * l.length)])(tauntLines || REST_LINES) : null;
   const mon0 = quest ? monsterOf(exercises, block, ci, prof.theme) : null;
   const isBossBlock = !!ex.boss;
@@ -1736,7 +1723,7 @@ export default function FocusWorkout({
   const qClear = quest && allClear && qPhase !== 'victory';
   if (qClear) { qPhase = 'walk'; qMsg = 'Quest clear! The last monster dropped a loot chest.'; }
   // The encounter only plays on the stage — the controls are usable straight away.
-  if (standoff) { qPhase = 'boss'; qStart = bossAsk || Date.now(); qMsg = wBoss?.cry ? `${wBoss.name}: “${wBoss.cry}”` : `A shadow falls across the path. ${wBoss?.name || 'The boss'} appears!`; }
+  if (standoff) { qPhase = 'boss'; qStart = bossAsk || Date.now(); qMsg = (wBoss?.cry || BOSS_CRIES[wBoss?.region]) ? `${wBoss.name}: “${wBoss.cry || BOSS_CRIES[wBoss.region]}”` : `A shadow falls across the path. ${wBoss?.name || 'The boss'} appears!`; }
   else if (banishing && (qPhase === 'encounter' || qPhase === 'battle')) { qPhase = 'banish'; qStart = banishAt; qMsg = `A pulse of light sweeps ${wBoss?.name || 'the boss'} away!`; }
   const qTravel = quest && (qPhase === 'walk' || qPhase === 'victory');
   const shownBlock = qPhase === 'victory' && qTravel ? nextOpenBlock(exercises, blocks, ci) : ci;

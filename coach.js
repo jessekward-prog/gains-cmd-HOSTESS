@@ -182,4 +182,55 @@ function coachNotes({ workoutName = 'Workout', exercises = [], duration = 0, his
   return { summary, highlight, recommendation, notesSummary, text };
 }
 
-module.exports = { coachNotes };
+// ── The quest chronicle: the bard's few sentences on a quest, from its real
+// sets plus the quest facts the app sends. Only numbers from the facts appear.
+const OPEN = [
+  'You set out on {quest}, and the road did not go easy on you.',
+  '{quest} began the way all great quests do: with a warm-up and a bad idea.',
+  'The gates of {quest} creaked open and you walked straight in.',
+  'Word spread through the hall that you had taken on {quest}.',
+];
+const FIGHT = [
+  '{name} stood in your way; {rounds} later it lay flat, your best blow {top}.',
+  'You met {name} head on for {rounds}, the heaviest blow {top}.',
+  '{name} fell after {rounds}, with {top} as the blow it will remember.',
+];
+const FIGHT_BW = [
+  '{name} tried its luck; you answered with {rounds} and {reps} reps at your best.',
+  'You wore {name} down over {rounds}, {reps} reps on the hardest one.',
+];
+const CRITS = ['{crits} critical hits rang out across the field.', 'The bards will mention your {crits} critical hits.', '{crits} times the blow landed true.'];
+const NO_CRITS = ['Not a single critical hit, but every rep still counted.', 'No lucky strikes today, just honest work.'];
+const CLOSE = [
+  'You walked home {minutes} minutes later with {xp} XP{loot}.',
+  'It took {minutes} minutes. You left with {xp} XP{loot}, and sore arms to prove it.',
+  'The quest was done in {minutes} minutes: {xp} XP{loot}, and a story worth telling.',
+];
+
+function questChronicle({ quest = 'the quest', duration = 0, exercises = [], facts = {}, seed = '' } = {}) {
+  const pick = picker(seed);
+  const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? String(v[k]) : ''));
+  const fights = (exercises || []).filter((e) => e && e.name).map((e) => {
+    const sets = (e.sets || []).filter((s) => s && s.completed);
+    if (!sets.length) return null;
+    const top = sets.reduce((a, s) => ((num(s.weight) || 0) > (num(a.weight) || 0) ? s : a), sets[0]);
+    return { name: e.name, sets: sets.length, w: num(top.weight) || 0, r: num(top.reps), vol: volumeOf(e) || sets.length };
+  }).filter(Boolean).sort((a, b) => b.vol - a.vol).slice(0, 3);
+  const out = [fill(pick(OPEN), { quest })];
+  fights.forEach((f, i) => {
+    const p = picker(`${seed}|${i}`);
+    const rounds = f.sets === 1 ? 'one round' : `${f.sets} rounds`;
+    out.push(f.w > 0 && !isAssisted(f.name)
+      ? fill(p(FIGHT), { name: f.name, rounds, top: `${kg(f.w)} kg for ${f.r ?? '?'}` })
+      : fill(p(FIGHT_BW), { name: f.name, rounds, reps: f.r ?? 'many' }));
+  });
+  if (facts.events) out.push(`Along the way: ${String(facts.events).slice(0, 160)}.`);
+  const crits = num(facts.crits);
+  if (crits != null) out.push(crits > 0 ? fill(pick(CRITS), { crits }) : pick(NO_CRITS));
+  if (facts.boss) out.push(`And before it was over, you ${String(facts.boss).slice(0, 120)}.`);
+  const loot = facts.loot ? `, plus ${String(facts.loot).slice(0, 60)} from the chest` : '';
+  if (num(facts.xp) != null) out.push(fill(pick(CLOSE), { minutes: duration || 'a few', xp: kg(num(facts.xp)), loot }));
+  return out.join(' ').slice(0, 1200);
+}
+
+module.exports = { coachNotes, questChronicle };

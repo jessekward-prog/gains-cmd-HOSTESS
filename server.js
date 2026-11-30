@@ -6,7 +6,7 @@ const session = require('express-session');
 const passport = require('passport');
 const bcrypt = require('bcrypt');
 const db = require('./db');
-const { coachNotes } = require('./coach');
+const { coachNotes, questChronicle } = require('./coach');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -442,65 +442,9 @@ app.get('/api/rep-traces/export', requireAuth, async (req, res) => {
   }
 });
 
-// Quest Mode flavour text, written once when a quest begins (never mid-set).
-// The app decides every event and number; the model only words them. Anything
-// odd is dropped and the app falls back to its own lines.
-const QUEST_EVENT_KEYS = ['shield', 'enraged', 'slow', 'paused', 'mirror', 'goblin', 'weak', 'spring', 'ambush', 'blessing'];
-const cleanLine = (t) => (typeof t === 'string' ? t.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+/g, ' ').trim() : '');
-const okLine = (t, max = 110) => t && t.length <= max;
-app.post('/api/quest/script', requireAuth, async (req, res) => {
-  try {
-    const { exercises, events, boss } = req.body || {};
-    const names = (Array.isArray(exercises) ? exercises : []).filter((n) => typeof n === 'string').slice(0, 16);
-    const keys = (Array.isArray(events) ? events : []).filter((k) => QUEST_EVENT_KEYS.includes(k));
-    if (!names.length) return badRequest(res, 'exercises[] required');
-    const arr = { type: 'array', items: str };
-    const schema = obj({
-      events: obj(Object.fromEntries(keys.map((k) => [k, arr]))),
-      victory: arr,
-      rest: { type: 'array', items: obj({ n: int, tip: str }) },
-      boss: obj({ name: str, cry: str }),
-    });
-    const reply = await llm({
-      system: 'You write short, punchy fantasy-RPG flavour text for a gym workout game where each exercise is a monster. '
-        + 'Every line under 90 characters, no emojis, no hashtags. Never give numbers or weights: the app adds those.',
-      messages: [{ role: 'user', content: [
-        `Exercises (numbered): ${names.map((n, i) => `${i + 1}. ${n}`).join('; ')}`,
-        keys.length ? `events: for each key give 3 different one-line narrations of it happening to the monster. Keys and meaning: ${keys.map((k) => ({
-          shield: 'monster hides behind a shield the hero wears down with a long flurry of light blows', enraged: 'monster charges in a rage, hero answers with quick light strikes',
-          slow: 'a slow curse on the hero', paused: 'the hero must pause and hold', mirror: 'the hero fights a mirror image of their past self',
-          goblin: 'a treasure goblin appears', weak: 'a weak point the hero peppers with many light blows', spring: 'a healing spring appears',
-          ambush: 'a small weak foe ambushes', blessing: 'the gods bless the hero' }[k])).join('; ')}` : 'events: return an empty object.',
-        'victory: 6 one-line victory templates. Use {name} for the monster and {kg} for the kilograms moved; you may use {sets} for sets. No other braces.',
-        'rest: for each numbered exercise, n = its number and tip = one real, specific form tip for that exact exercise, written as a short lowercase phrase starting with an -ing verb, 3 to 8 words, no full stop. '
-          + 'It will be shown as "Even <tip> won\'t help you now." Examples: "keeping your elbows tucked", "driving through your heels", "pausing at the top of the squeeze". Plain gym language, no fantasy words.',
-        boss ? `boss: this week's boss embodies the neglected muscle group "${boss}". Give it a two-to-four word name and a one-line battle cry.` : 'boss: name "" and cry "".',
-      ].join('\n') }],
-      maxTokens: 1500, temperature: 0.9, timeoutMs: 90000, schema,
-    });
-    const raw = JSON.parse(reply);
-    const out = { events: {}, victory: [], rest: {}, boss: null };
-    for (const k of keys) out.events[k] = (raw.events?.[k] || []).map(cleanLine).filter((t) => okLine(t)).slice(0, 3);
-    out.victory = (raw.victory || []).map(cleanLine)
-      .filter((t) => okLine(t) && t.includes('{name}') && !/\{(?!name\}|kg\}|sets\})/.test(t)).slice(0, 6);
-    // The monster's rest taunt wraps a real form tip for the exercise. Only the
-    // tip comes from the model, so a tip that isn't "doing X" is dropped.
-    for (const r of raw.rest || []) {
-      const name = names[(r.n | 0) - 1];
-      const tip = cleanLine(r.tip).replace(/[.!?,;:]+$/, '').replace(/^even\s+/i, '').replace(/\s+now$/i, '');
-      if (!name || !/^[a-z]+ing\b/i.test(tip) || tip.length > 60 || tip.split(' ').length < 2) continue;
-      const t = tip[0].toLowerCase() + tip.slice(1);
-      out.rest[name] = [`Even ${t} won't help you now.`, `Even ${t} won't save you from me.`];
-    }
-    if (boss && okLine(cleanLine(raw.boss?.name), 40)) out.boss = { name: cleanLine(raw.boss.name), cry: okLine(cleanLine(raw.boss?.cry)) ? cleanLine(raw.boss.cry) : '' };
-    res.json({ success: true, script: out });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
 // The quest chronicle: a short story of a saved workout, from its real sets
-// plus a few quest facts the app sends (crits, loot, events). Saved on the row.
+// plus a few quest facts the app sends (crits, loot, events). Written by
+// coach.js (no AI), saved on the row.
 app.post('/api/quest/chronicle', requireAuth, async (req, res) => {
   try {
     const { workoutId, facts } = req.body || {};
@@ -508,21 +452,12 @@ app.post('/api/quest/chronicle', requireAuth, async (req, res) => {
     if (!w) return res.status(404).json({ success: false, error: 'Workout not found' });
     if (w.chronicle) return res.json({ success: true, chronicle: w.chronicle });
     const exs = (typeof w.exercises === 'string' ? JSON.parse(w.exercises) : w.exercises) || [];
-    const lines = exs.map((e) => {
-      const done = (e.sets || []).filter((s) => s.completed);
-      if (!done.length) return null;
-      const top = done.reduce((a, s) => (parseFloat(s.weight) || 0) > (parseFloat(a.weight) || 0) ? s : a, done[0]);
-      return `${e.name}: ${done.length} sets, best ${parseFloat(top.weight) || 0} kg x ${top.reps}`;
-    }).filter(Boolean);
     const f = facts && typeof facts === 'object' ? facts : {};
-    const extra = ['crits', 'xp', 'level', 'loot', 'events', 'boss'].filter((k) => f[k] != null && String(f[k]).length < 200).map((k) => `${k}: ${f[k]}`);
-    const text = cleanLine(await llm({
-      system: 'You are the bard of a gym workout RPG. Write the chronicle of today\'s quest in 3 to 5 sentences, second person, past tense, '
-        + 'heroic and a little funny. Each exercise was a monster. Only use numbers that appear in the facts. No emojis, no lists, no title.',
-      messages: [{ role: 'user', content: `Quest: ${w.workout_name}. Duration ${w.duration || 0} min.\nBattles:\n${lines.join('\n')}${extra.length ? `\n${extra.join('\n')}` : ''}` }],
-      maxTokens: 600, temperature: 0.9, timeoutMs: 90000,
-    }));
-    if (!text || text.length < 40) return res.status(502).json({ success: false, error: 'The bard had nothing to say' });
+    const ok = (v) => (v != null && String(v).length < 200 ? v : null);
+    const text = questChronicle({
+      quest: w.workout_name, duration: w.duration || 0, exercises: exs, seed: w.id,
+      facts: { crits: ok(f.crits), xp: ok(f.xp), loot: ok(f.loot), events: ok(f.events), boss: ok(f.boss) },
+    });
     const chronicle = text.slice(0, 1200);
     await db.setChronicle(req.user.id, w.id, chronicle);
     res.json({ success: true, chronicle });
