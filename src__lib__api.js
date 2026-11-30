@@ -59,7 +59,6 @@ export const questChronicle = (workoutId, facts) => api.post('/api/quest/chronic
 export const updateAggression = (data) => api.post('/api/aggression', data);
 
 // Chat
-export const sendChat = (messages) => api.post('/api/chat', { messages });
 export const getChatHistory = () => api.get('/api/chat-history');
 export const clearChatHistory = () => api.del('/api/chat-history');
 

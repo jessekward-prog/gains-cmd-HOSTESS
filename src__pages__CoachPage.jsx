@@ -4,12 +4,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { marked } from 'marked';
 import { pageVariants } from '../lib/variants';
 import * as api from '../lib/api';
-import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ExportForAI from '../components/ExportForAI';
-
+import { useWorkout } from '../context/WorkoutContext';
+import useCatalog from '../hooks/useCatalog';
+import useQuest from '../hooks/useQuest';
+import { aggressionOf } from '../lib/levelup';
+import { TOPICS, CARDS, cardById } from '../lib/coachkb';
+import { PERSONAL, answerPersonal, topExercises } from '../lib/coachq';
 
 marked.use({ gfm: true, breaks: true });
+const MONO = 'var(--font-mono)';
+const LOG_KEY = 'gains-coach-log';
+const LOG_MAX = 40;
+const readLog = () => { try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { return []; } };
 
 function renderText(text) {
   const safe = String(text || '').replace(/</g, '&lt;');
@@ -19,192 +27,164 @@ function renderText(text) {
   return html;
 }
 
+const personalById = Object.fromEntries(PERSONAL.map((p) => [p.id, p]));
+const Chip = ({ children, onClick, strong }) => (
+  <button type="button" onClick={onClick}
+    className="px-3.5 py-2.5 rounded-[14px] text-left text-[13px] font-semibold active:scale-[.97] transition-transform"
+    style={{ background: strong ? 'var(--g-acc-soft)' : 'var(--color-bg-2)', color: strong ? 'var(--color-accent)' : 'var(--color-text-primary)' }}>
+    {children}
+  </button>
+);
+
+/**
+ * The Coach: fixed questions, fixed or counted answers, no AI. "You" answers
+ * from your own log (lib/coachq.js); the other topics are hand-written cards
+ * (lib/coachkb.js). The conversation is kept on this device.
+ */
 export default function CoachPage() {
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState(() => takeShare(false));
-  useEffect(() => { takeShare(); }, []);
-  const [loading, setLoading] = useState(false);
+  useEffect(() => { takeShare(); }, []); // a shared text used to land in the chat box, which is gone
+  const { workoutHistory, programs, settings } = useWorkout();
+  const cat = useCatalog();
+  const { prof } = useQuest();
+  const [log, setLog] = useState(readLog);
+  const [topic, setTopic] = useState('you');
+  const [askEx, setAskEx] = useState(null); // a personal question waiting for its exercise
+  const [old, setOld] = useState([]); // the earlier AI chat, read-only
+  const [oldOpen, setOldOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const messagesEndRef = useRef(null);
-  const autoScrollRef = useRef(true);
-  const messagesAreaRef = useRef(null);
-  const inputRef = useRef(null);
+  const recs = useRef(undefined); // the progression engine's answer, fetched once per visit
+  const endRef = useRef(null);
 
-  useEffect(() => {
-    api.getChatHistory().then((data) => {
-      if (data.success && data.messages?.length > 0) {
-        setMessages(data.messages.map((m) => ({ role: m.role, content: m.content })));
-      } else {
-        setMessages([{
-          role: 'assistant',
-          content: "Hey! I'm your AI fitness coach. I can help with exercise form, program design, nutrition, recovery, and progressive overload. What would you like to know?",
-        }]);
-      }
-    }).catch(() => {
-      setMessages([{
-        role: 'assistant',
-        content: "Hey! I'm your AI fitness coach. Ask me anything about your training!",
-      }]);
-    });
-    inputRef.current?.focus();
-  }, []);
+  useEffect(() => { api.getChatHistory().then((d) => d.success && setOld(d.messages || [])).catch(() => {}); }, []);
+  useEffect(() => { try { localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-LOG_MAX))); } catch { /* private mode */ } }, [log]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [log.length]);
 
-  useEffect(() => {
-    if (autoScrollRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const push = (q, a, see = []) => setLog((l) => [...l, { q, a, see, at: Date.now() }].slice(-LOG_MAX));
+
+  const askPersonal = useCallback(async (p, exercise = null) => {
+    setAskEx(null);
+    const q = exercise ? `${p.q.replace(/…$/, '')} ${exercise}?` : p.q;
+    if ((p.id === 'levelUp' || p.id === 'close') && recs.current === undefined) {
+      try { const r = await api.generateRecommendations(aggressionOf(settings)); recs.current = r.success ? r : null; }
+      catch { recs.current = null; }
     }
-  }, [messages, loading]);
+    push(q, answerPersonal(p.id, {
+      history: workoutHistory, programs, cat, links: settings?.exerciseLinks || {}, prof, recs: recs.current, exercise,
+    }));
+  }, [workoutHistory, programs, cat, settings, prof]);
 
-  const handleSend = useCallback(async () => {
-    const text = input.trim();
-    if (!text || loading) return;
-    autoScrollRef.current = true;
-    const userMsg = { role: 'user', content: text };
-    const newMessages = [...messages, userMsg];
-    setMessages(newMessages);
-    setInput('');
-    if (inputRef.current) inputRef.current.style.height = 'auto';
-    setLoading(true);
-    try {
-      const data = await api.sendChat(newMessages);
-      setMessages((prev) => [...prev, {
-        role: 'assistant',
-        content: data.success ? data.response : 'Sorry, something went wrong. Please try again.',
-      }]);
-    } catch {
-      setMessages((prev) => [...prev, { role: 'assistant', content: 'Connection error. Please try again.' }]);
-    } finally {
-      setLoading(false);
-      inputRef.current?.focus();
+  const ask = (item) => {
+    if (personalById[item.id]) {
+      const p = personalById[item.id];
+      if (p.ex) { setAskEx(p); return; }
+      askPersonal(p);
+    } else {
+      const c = cardById[item.id];
+      push(c.q, c.a, c.see);
     }
-  }, [input, messages, loading]);
+  };
 
-  const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  }, [handleSend]);
-
-  const handleClearHistory = useCallback(async () => {
-    try {
-      await api.clearChatHistory();
-      setMessages([{ role: 'assistant', content: "Chat cleared! How can I help you today?" }]);
-    } catch {}
+  const clear = useCallback(async () => {
+    setLog([]);
+    if (old.length) { try { await api.clearChatHistory(); setOld([]); } catch { /* keep it */ } }
     setShowClearConfirm(false);
-  }, []);
+  }, [old.length]);
+
+  const items = topic === 'you' ? PERSONAL : CARDS.filter((c) => c.topic === topic);
+  const exercises = askEx ? topExercises(workoutHistory) : [];
 
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      className="g-root flex flex-col h-full"
-    >
-      {/* Header */}
+    <motion.div variants={pageVariants} initial="initial" animate="animate" exit="exit" className="g-root flex flex-col h-full">
       <div className="px-5 pt-2.5 pb-2 flex-shrink-0 flex items-end justify-between">
         <div>
           <h1 className="mt-3 mb-0.5 g-h1">Coach</h1>
-          <p className="text-[13px] text-text-secondary">Your personal fitness advisor</p>
+          <p className="text-[13px] text-text-secondary">Pick a question. Answers come from your log and the coach's notes.</p>
         </div>
-        {messages.length > 1 && (
-          <button
-            onClick={() => setShowClearConfirm(true)}
-            className="text-text-tertiary hover:text-error p-2 transition-colors"
-            style={{ font: '500 11px var(--font-mono)' }}
-          >
-            Clear
-          </button>
+        {(log.length > 0 || old.length > 0) && (
+          <button onClick={() => setShowClearConfirm(true)} className="text-text-tertiary hover:text-error p-2 transition-colors" style={{ font: `500 11px ${MONO}` }}>Clear</button>
         )}
       </div>
 
-      <div className="px-4 flex-shrink-0"><ExportForAI /></div>
+      {/* Conversation */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-1 pb-3 overscroll-contain">
+        <ExportForAI className="mb-3" />
 
-      {/* Messages */}
-      <div
-        ref={messagesAreaRef}
-        className="flex-1 overflow-y-auto px-4 pt-2 pb-3 overscroll-contain"
-        onScroll={() => {
-          const el = messagesAreaRef.current;
-          if (!el) return;
-          autoScrollRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-        }}
-      >
-        <AnimatePresence>
-          {messages.map((msg, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0, transition: { duration: 0.18 } }}
-              className={`mb-2.5 flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              {msg.role === 'assistant' ? (
-                <div
-                  className="max-w-[82%] px-4 py-3 text-sm bg-bg-1 text-text-primary coach-prose"
-                  style={{ lineHeight: 1.5, borderRadius: '20px 20px 20px 6px' }}
-                  dangerouslySetInnerHTML={{ __html: renderText(msg.content) }}
-                />
-              ) : (
-                <div className="max-w-[82%] px-4 py-3 text-sm bg-accent whitespace-pre-wrap" style={{ lineHeight: 1.5, borderRadius: '20px 20px 6px 20px', color: 'var(--color-on-accent)' }}>
-                  {msg.content}
+        {old.length > 0 && (
+          <div className="mb-3">
+            <button onClick={() => setOldOpen((o) => !o)} className="w-full flex items-center gap-2 px-1 py-2 text-left text-text-tertiary" style={{ font: `500 11px ${MONO}`, letterSpacing: '.08em' }}>
+              <span className="inline-block transition-transform" style={{ transform: oldOpen ? 'rotate(90deg)' : 'none' }}>›</span>
+              EARLIER AI CHATS ({old.length})
+            </button>
+            {oldOpen && old.map((m, i) => (
+              <div key={i} className={`mb-2 flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[82%] px-4 py-3 text-sm coach-prose ${m.role === 'user' ? 'bg-bg-2' : 'bg-bg-1'}`} style={{ lineHeight: 1.5, borderRadius: 18, opacity: 0.75 }}
+                  dangerouslySetInnerHTML={{ __html: renderText(m.content) }} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {log.length === 0 && (
+          <div className="px-4 py-6 text-center text-text-tertiary" style={{ font: `400 12px/1.6 ${MONO}` }}>
+            Tap a question below. <b>You</b> answers from your own workouts; the other tabs cover training, form, recovery, food and how the app works.
+          </div>
+        )}
+
+        <AnimatePresence initial={false}>
+          {log.map((m) => (
+            <motion.div key={m.at} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.18 } }}>
+              <div className="mb-2 flex justify-end">
+                <div className="max-w-[82%] px-4 py-3 text-sm bg-accent" style={{ lineHeight: 1.5, borderRadius: '20px 20px 6px 20px', color: 'var(--color-on-accent)' }}>{m.q}</div>
+              </div>
+              <div className="mb-2 flex justify-start">
+                <div className="max-w-[88%] px-4 py-3 text-sm bg-bg-1 text-text-primary coach-prose" style={{ lineHeight: 1.5, borderRadius: '20px 20px 20px 6px' }}
+                  dangerouslySetInnerHTML={{ __html: renderText(m.a) }} />
+              </div>
+              {m.see?.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {m.see.map((id) => personalById[id] && (
+                    <Chip key={id} strong onClick={() => ask({ id })}>{personalById[id].q}</Chip>
+                  ))}
                 </div>
               )}
             </motion.div>
           ))}
-
-          {loading && (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="mb-2.5 flex justify-start"
-            >
-              <div className="px-4 py-3.5 bg-bg-1 flex gap-1 fx-dots" style={{ borderRadius: '20px 20px 20px 6px' }}>
-                <span className="w-1.5 h-1.5 rounded-full bg-text-secondary" /><span className="w-1.5 h-1.5 rounded-full bg-text-secondary" /><span className="w-1.5 h-1.5 rounded-full bg-text-secondary" />
-              </div>
-            </motion.div>
-          )}
         </AnimatePresence>
-        <div ref={messagesEndRef} />
+        <div ref={endRef} />
       </div>
 
-      {/* Input */}
-      <div className="flex-shrink-0 px-3.5 pb-3 pt-2.5 bg-bg-0">
-        <div className="flex gap-2 items-end">
-          <textarea
-            ref={inputRef}
-            rows={1}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              e.target.style.height = 'auto';
-              e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask your coach…"
-            className="flex-1 min-w-0 min-h-[50px] bg-bg-1 rounded-[18px] px-[18px] py-[15px] text-sm font-medium text-text-primary placeholder:text-text-tertiary outline-none focus:ring-1 focus:ring-accent/40 resize-none overflow-y-auto leading-snug"
-          />
-          <button
-            onClick={handleSend}
-            disabled={loading || !input.trim()}
-            aria-label="Send"
-            className="flex-shrink-0 w-[50px] h-[50px] rounded-[18px] bg-accent flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed active:scale-95 transition-all"
-            style={{ color: 'var(--color-on-accent)' }}
-          >
-            <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-              <path d="M7.5 12V3M7.5 3L3 7.5M7.5 3L12 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </button>
+      {/* Questions */}
+      <div className="flex-shrink-0 bg-bg-0 border-t border-border pt-2 pb-2.5" style={{ maxHeight: '40%', display: 'flex', flexDirection: 'column' }}>
+        {askEx ? (
+          <div className="px-3.5 flex items-center gap-2 pb-2">
+            <button type="button" onClick={() => setAskEx(null)} aria-label="Back" className="win-btn w-11 h-11 flex-shrink-0 flex items-center justify-center text-text-secondary" style={{ font: `400 30px ${MONO}`, lineHeight: 1, paddingBottom: 3 }}>‹</button>
+            <span className="text-text-secondary text-[13px] font-semibold truncate">{askEx.q}</span>
+          </div>
+        ) : (
+          <div className="flex gap-1.5 overflow-x-auto px-3.5 pb-2 flex-shrink-0" style={{ scrollbarWidth: 'none' }}>
+            {TOPICS.map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setTopic(k)} className="flex-shrink-0 h-9 px-3.5 rounded-[12px]"
+                style={{ background: topic === k ? 'var(--color-accent)' : 'var(--color-bg-1)', color: topic === k ? 'var(--color-on-accent)' : 'var(--color-text-secondary)', font: `600 12px ${MONO}` }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 overscroll-contain">
+          <div className="flex flex-wrap gap-1.5">
+            {askEx
+              ? (exercises.length ? exercises.map((n) => <Chip key={n} onClick={() => askPersonal(askEx, n)}>{n}</Chip>)
+                : <span className="text-text-tertiary text-sm px-1 py-2">No exercises logged yet.</span>)
+              : items.map((it) => <Chip key={it.id} onClick={() => ask(it)}>{it.q}</Chip>)}
+          </div>
         </div>
       </div>
 
       <ConfirmDialog
         open={showClearConfirm}
-        title="Clear Chat History?"
-        message="This will delete all messages. This cannot be undone."
-        onConfirm={handleClearHistory}
+        title="Clear the Coach?"
+        message={old.length ? 'This clears your questions on this device and deletes the earlier AI chats. It cannot be undone.' : 'This clears your questions on this device.'}
+        onConfirm={clear}
         onCancel={() => setShowClearConfirm(false)}
       />
     </motion.div>

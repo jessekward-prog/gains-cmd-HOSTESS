@@ -1246,68 +1246,6 @@ app.delete('/api/active-workout', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/chat', requireAuth, async (req, res) => {
-  try {
-    const { messages } = req.body;
-    if (!Array.isArray(messages) || !messages.length || messages[messages.length - 1].role !== 'user' || typeof messages[messages.length - 1].content !== 'string') {
-      return badRequest(res, 'messages must end with a user message');
-    }
-
-    // Get user's workout context
-    const programs = await db.getPrograms(req.user.id);
-    const history = (await db.getWorkoutHistory(req.user.id)).filter(w => !isMarker(w));
-    const recentWorkouts = history.slice(0, 30);
-
-    const groupStats = buildMuscleGroupStats(history);
-
-    // Build system prompt with user's data
-    const systemPrompt = `You are an AI fitness coach for "${req.user.username}" in the AI Gains app.
-
-TODAY'S DATE: ${new Date().toLocaleDateString()}
-
-THEIR PROGRAMS (${programs.length} total):
-${programs.map(p => {
-  const workouts = typeof p.workouts === 'string' ? JSON.parse(p.workouts) : p.workouts;
-  return `- ${p.name}: ${(workouts || []).length} workouts`;
-}).join('\n')}
-
-TRAINING FREQUENCY & PROGRESSION BY MUSCLE GROUP (pre-computed — these are the correct counts, dates and gaps; do not recount or recalculate them yourself, and don't state a number that isn't listed here):
-${groupStats.length ? groupStats.map(g => {
-  const gapLine = g.avgGapDays != null ? `average ${g.avgGapDays} days between sessions` : 'not enough sessions yet to average a gap';
-  const trendLine = g.trends.length ? `Weight trend: ${g.trends.join('; ')}` : 'No repeated exercise yet to show a weight trend';
-  return `- ${g.label}\n  ${g.thisMonthCount} session(s) this month, ${g.totalSessions} logged total, last on ${g.lastDate} (${g.daysSinceLast} days ago), ${gapLine}.\n  ${trendLine}`;
-}).join('\n') : '- No workout history logged yet for any muscle group.'}
-
-RECENT WORKOUT HISTORY (Last ${recentWorkouts.length}), for extra context only — use the pre-computed section above for any counts, dates, or gaps, not this list:
-${recentWorkouts.map(w => {
-  const date = new Date(w.date).toLocaleDateString();
-  let exercises = [];
-  try { exercises = typeof w.exercises === 'string' ? JSON.parse(w.exercises) : w.exercises; } catch (e) {}
-  const exerciseList = (exercises || []).filter(ex => ex && ex.name).map(ex => ex.name).join(', ');
-  return `- ${date}: ${w.workout_name} (${w.program_name}) - ${w.duration}min${exerciseList ? '\n  Exercises: ' + exerciseList : ''}${w.notes ? '\n  Notes: ' + w.notes : ''}`;
-}).join('\n')}
-
-When asked how often they train a muscle group, or whether they're progressing, answer from the pre-computed section. If the average gap for that muscle group is noticeably more than about 7 days, say so directly as something to improve — even if session count and weight progression look good, don't soften it into a "let me know if you want" offer. Most people fully recover a muscle group within about a week, so a longer gap is a real training frequency issue worth naming, not just an optional tweak.
-
-${await coachTone(req.user.id)}
-
-Be helpful and knowledgeable. Reference their actual data when relevant. Use short paragraphs with blank lines between them for readability. Do NOT use markdown formatting like #, **, *, or bullet points. Write in plain conversational text only.`;
-
-    const text = await llm({
-      system: systemPrompt,
-      messages: messages.slice(-10).filter((_, i, arr) => i > 0 || _.role === 'user'),
-      maxTokens: 800
-    });
-    // Persist the exchange so the conversation survives leaving the tab.
-    await db.saveChatMessage(req.user.id, 'user', messages[messages.length - 1].content);
-    await db.saveChatMessage(req.user.id, 'assistant', text);
-    res.json({ success: true, response: text });
-  } catch (error) {
-    console.error('Chat error:', error);
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
 app.post('/api/wizard-init', requireAuth, async (req, res) => {
   try {
     const { programSummary } = req.body;
