@@ -31,9 +31,10 @@
   <script>
     try {
       var deskPref = localStorage.getItem('gains-beta-desk');
-      var isDesk = localStorage.getItem('gains-cmd-beta') !== 'off' && (
+      var mm = function (q) { return !!(window.matchMedia && window.matchMedia(q).matches); };
+      var isDesk = localStorage.getItem('gains-cmd-beta') !== 'off' && !mm('(display-mode: standalone), (display-mode: fullscreen)') && !navigator.standalone && (
         deskPref === 'desk' ||
-        (deskPref !== 'phone' && (window.matchMedia ? window.matchMedia('(min-width: 980px)').matches : window.innerWidth >= 980))
+        (deskPref !== 'phone' && mm('(min-width: 980px) and (hover: hover) and (pointer: fine)'))
       );
       if (!isDesk && localStorage.getItem('gains-cmd-banner-enabled') !== 'false') {
         var splash = document.createElement('div');
