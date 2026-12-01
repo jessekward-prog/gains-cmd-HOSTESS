@@ -55,6 +55,10 @@ export function topExercises(history, n = 16) {
 const NONE = "There's nothing logged yet. Finish a workout and ask again.";
 
 const ANSWERS = {
+  // The Coach opens the exercise page for this one; the text is only a fallback.
+  howto({ exercise }) {
+    return exercise ? `Open **${exercise}** from Coach → Form, or ⋯ → How to on its card in a workout.` : 'Pick one of your exercises to see how to do it.';
+  },
   week({ sessions, now }) {
     const ws = weekStart(localDate(now));
     const lastWs = weekStart(localDate(new Date(now.getTime() - 7 * 86400000)));
@@ -242,6 +246,7 @@ export const PERSONAL = [
   ['prs', 'Any new personal bests?'],
   ['muscles', 'Which muscles am I neglecting?'],
   ['mostMuscles', 'What have I trained most lately?'],
+  ['howto', 'How do I do…', true],
   ['progress', 'Am I progressing on…', true],
   ['best', "What's my best on…", true],
   ['lastDid', 'What did I do last time on…', true],

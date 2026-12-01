@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import ExerciseInfo from '../components/ExerciseInfo';
 import { takeShare } from '../lib/share';
 import { motion, AnimatePresence } from 'framer-motion';
 import { marked } from 'marked';
@@ -56,6 +57,7 @@ export default function CoachPage() {
   const [old, setOld] = useState([]); // the earlier AI chat, read-only
   const [oldOpen, setOldOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [info, setInfo] = useState(null); // exercise name whose page is open
   const recs = useRef(undefined); // the progression engine's answer, fetched once per visit
   const ai = aiOn(); // Settings → AI features: adds the Ask AI tab
   const tabs = ai ? [...TOPICS, ['ai', 'Ask AI']] : TOPICS;
@@ -84,6 +86,7 @@ export default function CoachPage() {
 
   const askPersonal = useCallback(async (p, exercise = null) => {
     setAskEx(null);
+    if (p.id === 'howto') { setInfo(exercise); return; } // opens the exercise page, not an answer
     const q = exercise ? `${p.q.replace(/…$/, '')} ${exercise}?` : p.q;
     if ((p.id === 'levelUp' || p.id === 'close') && recs.current === undefined) {
       try { const r = await api.generateRecommendations(aggressionOf(settings)); recs.current = r.success ? r : null; }
@@ -111,7 +114,8 @@ export default function CoachPage() {
     setShowClearConfirm(false);
   }, [old.length]);
 
-  const items = topic === 'you' ? PERSONAL : CARDS.filter((c) => c.topic === topic);
+  // The Form tab opens with your own exercises' pages.
+  const items = topic === 'you' ? PERSONAL : topic === 'form' ? [personalById.howto, ...CARDS.filter((c) => c.topic === topic)] : CARDS.filter((c) => c.topic === topic);
   const exercises = askEx ? topExercises(workoutHistory) : [];
 
   return (
@@ -212,6 +216,7 @@ export default function CoachPage() {
         </div>
       </div>
 
+      <ExerciseInfo open={!!info} onClose={() => setInfo(null)} name={info} />
       <ConfirmDialog
         open={showClearConfirm}
         title="Clear the Coach?"

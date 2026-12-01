@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formCardFor, swapsFor } from '../lib/exguide';
 import Modal from './Modal';
 import BodyMap from './BodyMap';
 import { LIBRARY_LIST_ID } from './ExerciseNameOptions';
@@ -56,6 +57,34 @@ function Body({ name }) {
           <ol className="flex flex-col gap-2 text-[13px] text-text-secondary list-decimal pl-5" style={{ lineHeight: 1.5 }}>
             {x.st.map((s, i) => <li key={i}>{s}</li>)}
           </ol>
+          {(() => {
+            const card = formCardFor(name, x);
+            const swaps = swapsFor(name, x, cat.byId);
+            return (<>
+              {card && (
+                <div>
+                  <div className="g-label mb-1.5">FORM CUES</div>
+                  <ul className="flex flex-col gap-1.5 text-[13px] text-text-secondary list-disc pl-5" style={{ lineHeight: 1.5 }}>
+                    {card.a.split('\n').filter((l) => l.startsWith('- ')).map((l, i) => <li key={i}>{l.slice(2)}</li>)}
+                  </ul>
+                </div>
+              )}
+              {swaps.length > 0 && (
+                <div>
+                  <div className="g-label mb-1.5">SWAPS · SAME MUSCLE</div>
+                  <div className="flex flex-col gap-1">
+                    {swaps.map((w) => (
+                      <div key={w.name} className="flex justify-between gap-2 text-[13px]">
+                        <span className="text-text-primary truncate">{w.name}</span>
+                        <span className="text-text-tertiary flex-shrink-0" style={{ font: `400 11px ${MONO}` }}>{w.eq}{w.same ? ' · same kit' : ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-text-tertiary" style={{ font: `400 10px ${MONO}` }}>Machine taken? In a workout, ⋯ → Swap exercise.</p>
+                </div>
+              )}
+            </>);
+          })()}
           <div className="text-text-tertiary" style={{ font: `400 10px ${MONO}` }}>{MEDIA_CREDIT}</div>
         </>
       ) : (
