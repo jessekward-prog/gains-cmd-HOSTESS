@@ -15,6 +15,7 @@ import ThinkingDots from '../components/ThinkingDots';
 import NavIcon from '../components/NavIcon';
 import * as api from '../lib/api';
 import WizardModal from '../components/WizardModal';
+import TemplatesModal from '../components/TemplatesModal';
 import useBackHandler from '../hooks/useBackHandler';
 import { EXERCISE_LIST_ID } from '../components/ExerciseNameOptions';
 import { isMarker } from '../lib/history';
@@ -787,6 +788,7 @@ export default function ProgramsPage({ onNavigate }) {
   const [selectedProgram, setSelectedProgram] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deleteWorkoutConfirm, setDeleteWorkoutConfirm] = useState(null); // { index, name }
   const [renamingWorkout, setRenamingWorkout] = useState(null);
@@ -1207,9 +1209,9 @@ export default function ProgramsPage({ onNavigate }) {
         )}
 
 
-        <div className="flex gap-2 mt-3">
-          {[['+ Create', () => setShowCreate(true)], ['Wizard', () => setShowWizard(true)], ['Import', () => setShowImportModal(true)]].map(([label, fn]) => (
-            <button key={label} onClick={fn} className="flex-1 h-[46px] rounded-2xl bg-bg-1 text-text-primary font-semibold text-[13px] active:scale-[.97] transition-transform">{label}</button>
+        <div className="grid grid-cols-2 gap-2 mt-3">
+          {[['+ Create', () => setShowCreate(true)], ['Templates', () => setShowTemplates(true)], ['Wizard', () => setShowWizard(true)], ['Import', () => setShowImportModal(true)]].map(([label, fn]) => (
+            <button key={label} onClick={fn} className="h-[46px] rounded-2xl bg-bg-1 text-text-primary font-semibold text-[13px] active:scale-[.97] transition-transform">{label}</button>
           ))}
         </div>
 
@@ -1658,6 +1660,7 @@ export default function ProgramsPage({ onNavigate }) {
       />
 
       <WizardModal open={showWizard} onClose={() => setShowWizard(false)} />
+      {showTemplates && <TemplatesModal onClose={() => setShowTemplates(false)} />}
 
       {/* ── Workout action sheet (portaled) ──────────────────────────── */}
       {createPortal(
