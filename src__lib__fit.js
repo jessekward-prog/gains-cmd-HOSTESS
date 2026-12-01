@@ -115,9 +115,7 @@ export const stageScale = (room, floor = STAGE_EASY_K) => (room == null || !Numb
 // shrinking anything, where one column would have to.
 export const TWO_COL_W = 640;
 
-// Desktop planner threshold: above phone portrait/landscape widths (<=956px)
-// and foldables (<=884px), matching mobile "Desktop site" (~980px), landscape
-// tablets, and desktop/laptop windows.
+// Desktop planner threshold: desktop/laptop browser windows at least this wide.
 export const DESK_W = 980;
 const DESK_KEY = 'gains-beta-desk';
 const deskSubs = new Set();
@@ -132,8 +130,16 @@ function readDeskPref() {
   }
 }
 
+// The installed app (APK / home-screen PWA) is phone-only and locked upright;
+// the desktop layout is for a desktop browser window with a mouse. A phone
+// turned sideways is wider than DESK_W but has no fine pointer, so it stays the
+// phone layout.
+export const INSTALLED = typeof window !== 'undefined' && (
+  window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches || window.navigator.standalone === true);
+if (INSTALLED) window.screen?.orientation?.lock?.('portrait').catch(() => {});
+
 const deskMql = typeof window !== 'undefined' && window.matchMedia
-  ? window.matchMedia(`(min-width: ${DESK_W}px)`)
+  ? window.matchMedia(`(min-width: ${DESK_W}px) and (hover: hover) and (pointer: fine)`)
   : null;
 if (deskMql) {
   if (deskMql.addEventListener) deskMql.addEventListener('change', notifyDesk);
@@ -141,10 +147,11 @@ if (deskMql) {
 }
 
 export function isDeskViewport() {
-  return deskMql ? deskMql.matches : (typeof window !== 'undefined' && window.innerWidth >= DESK_W);
+  return !INSTALLED && !!deskMql?.matches;
 }
 
 export function getDeskLayout() {
+  if (INSTALLED) return false;
   const pref = readDeskPref();
   if (pref === 'desk') return true;
   if (pref === 'phone') return false;

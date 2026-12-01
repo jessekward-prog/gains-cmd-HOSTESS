@@ -26,7 +26,7 @@ import { moodState } from '../lib/mood';
 import { GREETING_KEY, readGreeting, defaultGreeting } from '../lib/greeting';
 import { native } from '../lib/native';
 import { readRemind, saveRemind } from '../lib/upnext';
-import { useScreenFit, MIN_W, toggleDeskLayout } from '../lib/fit';
+import { useScreenFit, MIN_W, toggleDeskLayout, INSTALLED } from '../lib/fit';
 
 const MONO = 'var(--font-mono)';
 // Settings preview chips: each shows that mood for 2.8s.
@@ -215,12 +215,12 @@ export default function SettingsPage() {
 
         <AiSection />
 
-        <Section title="Desktop layout">
+        {!INSTALLED && <Section title="Desktop layout">
           <p className="mt-2.5 mb-3 text-[13px] text-text-secondary" style={{ lineHeight: 1.5 }}>
-            A big-screen planner for programs, history, progress, exercises and Auto weight rules. Opens automatically in desktop view; switch here on any device, and back with “Phone layout” in its sidebar.
+            A big-screen planner for programs, history, progress, exercises and Auto weight rules. Opens automatically in a desktop browser; switch here in any browser, and back with “Phone layout” in its sidebar. The installed app stays on the phone layout.
           </p>
           <button type="button" onClick={() => toggleDeskLayout(true)} className="w-full h-12 rounded-[15px] bg-bg-2 text-text-primary font-bold text-sm">Switch to desktop layout</button>
-        </Section>
+        </Section>}
 
         {sensorSupported() && (
           <Section title="Rep sensor">
