@@ -792,7 +792,7 @@ function SetupModal({ name, value, onSave, onClose }) {
 }
 
 // ── Edit sheet: the per-exercise tools Classic shows as a button row ─
-function EditSheet({ open, onClose, ex, ei, exercises, handlers, onAddExercise }) {
+function EditSheet({ open, onClose, ex, ei, exercises, handlers, onAddExercise, onFinish, onCancel }) {
   const [modal, setModal] = useState(null);
   const { settings: es, saveExerciseSetup } = useWorkout();
   const setupNow = ex ? es?.exerciseSetup?.[ex.name] || '' : '';
@@ -813,15 +813,26 @@ function EditSheet({ open, onClose, ex, ei, exercises, handlers, onAddExercise }
     ['Rename exercise', () => pick('rename')],
     [setupNow ? `Machine settings · ${setupNow}` : 'Machine settings (seat, pin…)', () => pick('setup')],
     ['Notes', () => pick('notes')],
-    ['+ Add exercise to workout', () => { onClose(); onAddExercise(); }],
   ];
+  // The ⋯ menu covers two things: this exercise (above) and the workout it's in.
+  const workoutRows = [
+    ['+ Add exercise', () => { onClose(); onAddExercise(); }],
+    onFinish && ['Finish workout', () => { onClose(); onFinish(); }],
+    onCancel && ['Cancel workout', () => { onClose(); onCancel(); }, false, true],
+  ].filter(Boolean);
   return (
     <>
       <Modal open={open} onClose={onClose} title={ex?.name || 'Exercise'}>
         <div className="p-3 flex flex-col gap-1.5">
+          <div className="g-label px-1 pt-0.5">THIS EXERCISE</div>
           {rows.map(([label, fn, disabled]) => (
             <button key={label} onClick={fn} disabled={disabled}
               className="h-12 px-4 rounded-2xl bg-bg-2 text-left text-sm font-semibold text-text-primary disabled:opacity-40">{label}</button>
+          ))}
+          <div className="g-label px-1 pt-3">WHOLE WORKOUT</div>
+          {workoutRows.map(([label, fn, disabled, danger]) => (
+            <button key={label} onClick={fn} disabled={disabled}
+              className={`h-12 px-4 rounded-2xl bg-bg-2 text-left text-sm font-semibold disabled:opacity-40 ${danger ? 'text-error' : 'text-text-primary'}`}>{label}</button>
           ))}
         </div>
       </Modal>
@@ -2261,7 +2272,7 @@ export default function FocusWorkout({
           onGo={() => { openBlock(handoff.to); setHandoff(null); }} />
       )}
       <EditSheet open={editOpen} onClose={() => setEditOpen(false)} ex={ex} ei={ei} exercises={exercises}
-        handlers={handlers} onAddExercise={onAddExercise} />
+        handlers={handlers} onAddExercise={onAddExercise} onFinish={onFinish} onCancel={onCancel} />
       {/* portal: the shell is position:fixed, so its own stacking context would
           leave the sheet under the bottom nav */}
       {kpad !== null && createPortal(
