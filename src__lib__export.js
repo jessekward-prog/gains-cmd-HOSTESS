@@ -32,7 +32,7 @@ export function buildExport({ history = [], programs = [], now = new Date() } = 
   out.push('- "App notes" are notes the app or an earlier AI coach wrote after that workout; "My notes" are mine, written mid-set.');
   out.push('- Exercise names are exact; the same name means the same exercise.');
   out.push('');
-  out.push('## Programs');
+  if (programs.length) out.push('## Programs');
   for (const p of programs) {
     const ws = parse(p.workouts) || [];
     out.push(`### ${p.name}`);
