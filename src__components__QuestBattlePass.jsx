@@ -293,10 +293,9 @@ export default function QuestBattlePass({ onClose }) {
           style={{ height: 58, borderRadius: 18, fontWeight: 800, fontSize: 16, background: spinsLeft ? ACC : 'var(--color-bg-2)', color: spinsLeft ? ON_ACC : 'var(--color-text-tertiary)' }}>
           {!cur?.C ? 'Claim this week’s card first' : spinsLeft ? `Spin the wheel (${spinsLeft})` : 'No spins left. Work out to earn more'}
         </button>
-        <button disabled={premium} onClick={() => setPremium(true)} className="bp-prem" style={{ height: 52, borderRadius: 16, background: premium ? '#2f8f46' : RAINBOW(tick), padding: 2 }}>
-          <span className="flex items-center justify-center gap-2 w-full h-full bp-prem-in" style={{ borderRadius: 14, background: 'var(--color-bg-0)', fontSize: 15, fontWeight: 800 }}>
-            {premium ? <><span style={{ color: '#6dff3a' }}>✓</span> Battle pass active</> : <><span style={{ color: '#d98a06' }}>★</span> Buy battle pass</>}
-          </span>
+        <button disabled={premium} onClick={() => setPremium(true)} className="bp-phos active:scale-[.98] transition-transform" style={{ opacity: premium ? 0.85 : 1 }}>
+          <style>{"@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');.bp-phos{position:relative;overflow:hidden;height:56px;border-radius:12px;background:#031207;border:2px solid #1c6b2e;box-shadow:inset 0 0 18px rgba(57,255,106,.18),0 0 10px rgba(57,255,106,.15);font:400 12px 'Press Start 2P','DM Mono',monospace;letter-spacing:.06em;color:#6dff3a;text-shadow:0 0 6px #39ff6a,0 0 14px rgba(57,255,106,.6)}.bp-phos:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}.bp-phos:after{content:'';position:absolute;top:0;bottom:0;width:36px;left:-40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(109,255,58,.35),transparent);animation:bpPhos 2.8s linear infinite}.bp-phos:disabled:after{animation-duration:5s}@keyframes bpPhos{to{left:100%}}"}</style>
+          <span style={{ position: 'relative', zIndex: 1 }}>{premium ? '> BATTLE PASS ACTIVE' : '> BUY BATTLE PASS'}</span>
         </button>
       </div>
       <div className="text-center" style={{ marginTop: 10, font: `400 10px ${MONO}`, color: 'var(--color-text-tertiary)' }}>Preview: demo progress, nothing is saved yet.</div>
