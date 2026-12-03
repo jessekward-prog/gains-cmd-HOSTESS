@@ -182,8 +182,8 @@ function Wheel({ onDone, onClose, onEdit, tick }) {
 function Arrow({ state }) {
   const on = state !== 'locked', go = state === 'ready';
   return (
-    <div aria-hidden="true" className="relative flex-shrink-0 self-center" style={{ width: 34, height: 0, top: -14 }}>
-      <svg width="24" height="42" viewBox="0 0 6 10.5" shapeRendering="crispEdges" style={{ position: 'absolute', left: 5, top: -21, overflow: 'visible', animation: go ? 'bpBeckon 1s steps(1) infinite' : 'none', filter: go ? `drop-shadow(0 0 5px ${ACC}) drop-shadow(0 2px 0 #000)` : 'drop-shadow(0 2px 0 #000)' }}>
+    <div aria-hidden="true" className="relative flex-shrink-0 self-center" style={{ width: 46, height: 0, top: -14 }}>
+      <svg width="20" height="35" viewBox="0 0 6 10.5" shapeRendering="crispEdges" style={{ position: 'absolute', left: 10, top: -17, overflow: 'visible', animation: go ? 'bpBeckon 1s steps(1) infinite' : 'none', filter: go ? `drop-shadow(0 0 5px ${ACC}) drop-shadow(0 2px 0 #000)` : 'drop-shadow(0 2px 0 #000)' }}>
         <path d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM4 4h2v1h-2zM3 5h2v1h-2zM2 6h2v1h-2zM1 7h2v1h-2zM0 8h2v1h-2z" fill={on ? ACC : '#444'} />
       </svg>
     </div>
@@ -219,7 +219,7 @@ export default function QuestBattlePass({ onClose }) {
         <div className="absolute inset-0" style={{ background: '#39ff6a' }}>
           <img src="/quest/pass/wm61-wide.png" alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: '50% 16%', imageRendering: 'pixelated', mixBlendMode: 'multiply' }} />
         </div>
-        <style>{'@keyframes bpBeckon{0%{transform:translateX(0)}50%{transform:translateX(5px)}}@keyframes gqRoll{from{transform:translateY(-30px)}to{transform:translateY(260px)}}'}</style>
+        <style>{'@keyframes bpBeckon{0%{transform:translateX(0)}50%{transform:translateX(4px)}}@keyframes gqRoll{from{transform:translateY(-30px)}to{transform:translateY(260px)}}'}</style>
   <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
     <div className="absolute inset-0" style={{ backgroundImage: 'repeating-linear-gradient(to bottom, rgba(0,0,0,.38) 0 3px, transparent 3px 5px)' }} />
     <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44, background: 'rgba(141,255,171,.12)', animation: 'gqRoll 7s steps(36) infinite' }} />
