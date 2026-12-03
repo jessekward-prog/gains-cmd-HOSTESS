@@ -182,8 +182,8 @@ function Wheel({ onDone, onClose, onEdit, tick }) {
 function Arrow({ state }) {
   const on = state !== 'locked', go = state === 'ready';
   return (
-    <div aria-hidden="true" className="relative flex-shrink-0 self-center" style={{ width: 46, height: 0, top: -14 }}>
-      <svg width="20" height="35" viewBox="0 0 6 10.5" shapeRendering="crispEdges" style={{ position: 'absolute', left: 10, top: -17, overflow: 'visible', animation: go ? 'bpBeckon 1s steps(1) infinite' : 'none', filter: go ? `drop-shadow(0 0 5px ${ACC}) drop-shadow(0 2px 0 #000)` : 'drop-shadow(0 2px 0 #000)' }}>
+    <div aria-hidden="true" className="relative flex-shrink-0 self-start" style={{ width: 46, height: 0, top: 105 }}>
+      <svg width="20" height="35" viewBox="0 0 6 10.5" shapeRendering="crispEdges" style={{ position: 'absolute', left: 13, top: -17.5, overflow: 'visible', animation: go ? 'bpBeckon 1s steps(1) infinite' : 'none', filter: go ? `drop-shadow(0 0 5px ${ACC}) drop-shadow(0 2px 0 #000)` : 'drop-shadow(0 2px 0 #000)' }}>
         <path d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM4 4h2v1h-2zM3 5h2v1h-2zM2 6h2v1h-2zM1 7h2v1h-2zM0 8h2v1h-2z" fill={on ? ACC : '#444'} />
       </svg>
     </div>
@@ -210,7 +210,7 @@ export default function QuestBattlePass({ onClose }) {
 
   useEffect(() => {
     const el = trackRef.current?.querySelector(`[data-w="${DEMO_WEEK}"]`);
-    if (el) trackRef.current.scrollLeft = el.offsetLeft - 12;
+    if (el) trackRef.current.scrollLeft = el.offsetLeft - 60;
   }, []);
 
   return (
@@ -261,7 +261,7 @@ export default function QuestBattlePass({ onClose }) {
         {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => (
           <Fragment key={w}>
             <WeekCard w={w} own={own[w] || {}} state={weekState(w)} tick={tick} onClaim={() => claim(w)} />
-            <Arrow state={weekState(w) === 'ready' ? 'ready' : w > DEMO_WEEK ? 'locked' : 'done'} />
+            <Arrow state={w + 1 === DEMO_WEEK && !own[DEMO_WEEK]?.C ? 'ready' : w + 1 > DEMO_WEEK ? 'locked' : 'done'} />
           </Fragment>
         ))}
         <Finale done={claimed === WEEKS} tick={tick} />
