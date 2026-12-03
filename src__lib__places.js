@@ -5,10 +5,10 @@
 export const PW = 240, PH = 128; // one tile, shown at 2×; its bottom edge is the ground line
 // [key, name, the stage's line]
 export const PLACES = [
-  ['dunes', 'The Dune Sea', 'Heat shimmers off the Dune Sea. Choose your quest, HERO.'],
-  ['ember', 'Emberpeak', 'Emberpeak rumbles in its sleep. Choose your quest, HERO.'],
-  ['graves', 'Hollow Graves', 'Something stirs in the Hollow Graves. Choose your quest, HERO.'],
-  ['cavern', 'Crystal Cavern', 'Light hums in the Crystal Cavern. Choose your quest, HERO.'],
+  ['dunes', 'The Dune Sea', 'Heat shimmers off the Dune Sea. Choose your quest, GAIN.'],
+  ['ember', 'Emberpeak', 'Emberpeak rumbles in its sleep. Choose your quest, GAIN.'],
+  ['graves', 'Hollow Graves', 'Something stirs in the Hollow Graves. Choose your quest, GAIN.'],
+  ['cavern', 'Crystal Cavern', 'Light hums in the Crystal Cavern. Choose your quest, GAIN.'],
 ];
 export const MEADOW = 'meadow'; // the original title scene, drawn by the stage itself
 /** The place to show: the one picked, or a different one each day. `day` counts days. */

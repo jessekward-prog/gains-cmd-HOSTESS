@@ -504,14 +504,14 @@ function QuestTitleView({ onNavigate, play }) {
         <div className="g-label truncate ps-x">{program ? `${program.name} · QUEST` : 'QUEST'}</div>
         <div className="truncate q-head" style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: '32px', marginBottom: -4 }}>
           {/* Retypes with the cursor whenever you pick a different quest (and now and then on its own). */}
-          <TypewriterName text={headerAlias || headerName || 'Gains Quest'} />
+          <TypewriterName text={headerAlias || headerName || "Gain's Quest"} />
         </div>
       </div>
       <div className="flex-1 px-3.5 pb-2 flex flex-col gap-2.5">
         <div className={questSkin?.st.bezel ? 'q-bezel flex-shrink-0' : 'contents'}>
         <QuestStage phase="title" area={0} heroName={prof.hero} petKey={prof.pet} lvl={prof.lvl} xp={prof.xp} theme={prof.theme}
           tint={readTint()} scanlines={readScanlines()} place={place} sky={(prof.skies || []).includes(prof.sky) ? prof.sky : null} onScene={() => setSceneOpen(true)}
-          msg={prof.theme === 'cyberpunk' ? 'The neon night hums. Choose your quest, HERO.' : PLACES.find((p) => p[0] === place)?.[2] || 'A new day dawns over the meadow. Choose your quest, HERO.'}
+          msg={prof.theme === 'cyberpunk' ? 'The neon night hums. Choose your quest, GAIN.' : PLACES.find((p) => p[0] === place)?.[2] || 'A new day dawns over the meadow. Choose your quest, GAIN.'}
           title={{ line: `LV ${prof.lvl} · ${lvTitle(prof.lvl).toUpperCase()}`, color: tier[2] }}
           card={<MiniHeroCard onOpen={() => setCardOpen(true)} />} scale={stageK} />
         </div>
