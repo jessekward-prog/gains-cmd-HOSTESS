@@ -297,7 +297,7 @@ export default function QuestBattlePass({ onClose }) {
           style={premium
             ? { height: 52, borderRadius: 16, fontWeight: 800, fontSize: 15, background: '#2f8f46', color: '#fff' }
             : { height: 52, borderRadius: 16, fontWeight: 800, fontSize: 15, background: '#1a0c00', border: '2px solid #ff8a1f', color: '#ffa02e', textShadow: '0 0 8px rgba(255,138,31,.7)', letterSpacing: '.04em' }}>
-          <style>{".bp-crt{position:relative;overflow:hidden}.bp-crt:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px)}.bp-crt:after{content:'';position:absolute;top:0;bottom:0;width:36px;left:-40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,160,46,.3),transparent);animation:bpCrt 2.8s linear infinite}@keyframes bpCrt{to{left:100%}}"}</style>
+          <style>{".bp-crt{position:relative;overflow:hidden}.bp-crt:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px)}.bp-crt:after{content:'';position:absolute;top:0;bottom:0;width:110px;left:-120px;pointer-events:none;background:linear-gradient(90deg,transparent 0,rgba(255,160,46,.2) 20%,rgba(255,160,46,.4) 40%,rgba(255,180,70,.6) 50%,rgba(255,160,46,.4) 60%,rgba(255,160,46,.2) 80%,transparent 100%);animation:bpCrt 7s linear infinite}@keyframes bpCrt{to{left:100%}}"}</style>
           <span style={{ position: 'relative', zIndex: 1 }}>{premium ? '✓ Battle pass active' : 'Buy battle pass'}</span>
         </button>
       </div>
