@@ -182,8 +182,8 @@ function Wheel({ onDone, onClose, onEdit, tick }) {
 function Arrow({ state }) {
   const on = state !== 'locked', go = state === 'ready';
   return (
-    <div aria-hidden="true" className="relative flex-shrink-0 self-center" style={{ width: 0, marginLeft: -12, height: 0, top: -14, zIndex: 2 }}>
-      <svg width="24" height="42" viewBox="0 0 6 10.5" shapeRendering="crispEdges" style={{ position: 'absolute', left: -12, top: -21, overflow: 'visible', animation: go ? 'bpBeckon 1s steps(1) infinite' : 'none', filter: go ? `drop-shadow(0 0 5px ${ACC}) drop-shadow(0 2px 0 #000)` : 'drop-shadow(0 2px 0 #000)' }}>
+    <div aria-hidden="true" className="relative flex-shrink-0 self-center" style={{ width: 34, height: 0, top: -14 }}>
+      <svg width="24" height="42" viewBox="0 0 6 10.5" shapeRendering="crispEdges" style={{ position: 'absolute', left: 5, top: -21, overflow: 'visible', animation: go ? 'bpBeckon 1s steps(1) infinite' : 'none', filter: go ? `drop-shadow(0 0 5px ${ACC}) drop-shadow(0 2px 0 #000)` : 'drop-shadow(0 2px 0 #000)' }}>
         <path d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM4 4h2v1h-2zM3 5h2v1h-2zM2 6h2v1h-2zM1 7h2v1h-2zM0 8h2v1h-2z" fill={on ? ACC : '#444'} />
       </svg>
     </div>
@@ -257,7 +257,7 @@ export default function QuestBattlePass({ onClose }) {
         <div className="bp-note" style={{ marginTop: 6, font: `400 9px ${MONO}`, color: 'var(--color-text-tertiary)' }}>1st workout = the week's card. Each extra = a spin (max {MAX_SPINS}) for a rare, epic or legendary version.</div>
       </div>
 
-      <div ref={trackRef} className="flex items-start gap-3 overflow-x-auto" style={{ marginTop: 2, padding: '14px 16px 16px', scrollbarWidth: 'none' }}>
+      <div ref={trackRef} className="flex items-start overflow-x-auto" style={{ marginTop: 2, padding: '14px 16px 16px', scrollbarWidth: 'none' }}>
         {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => (
           <Fragment key={w}>
             <WeekCard w={w} own={own[w] || {}} state={weekState(w)} tick={tick} onClaim={() => claim(w)} />
