@@ -31,14 +31,15 @@ const START = { 1: { C: 1, R: 1 }, 2: { C: 1 } };
 const CW = 173, CH = 32, LW = CW * 2, LH = CH * 2; // bubbles and dither are chunky (2 px cells); the water's top edge is drawn at full resolution
 const RAMP = ['#000000', '#8dffab', '#39ff6a', '#2ad456', '#1fb84a', '#168a38', '#0f6b2b', '#0b5022', '#083d19'];
 const mix = (a, b, m) => { const h = (c, i) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map((i) => Math.round(h(a, i) + (h(b, i) - h(a, i)) * m).toString(16).padStart(2, '0')).join(''); };
-function Liquid() {
+function Liquid({ cw = CW, ch = CH, h = 64, op = 0.5, base = 8, rmin = 2, rvar = 3 }) {
   const ref = useRef(null);
+  const LW = cw * 2, LH = ch * 2, CW = cw, CH = ch;
   useEffect(() => {
     const g = ref.current.getContext('2d');
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let t = 0, bubbles = [], ripples = [], drops = [];
     const surf = (x) => {
-      let y = 8 + Math.sin(x * 0.11 + t) * 1.8 + Math.sin(x * 0.045 - t * 0.7) * 1.5;
+      let y = base + Math.sin(x * 0.11 + t) * 1.8 + Math.sin(x * 0.045 - t * 0.7) * 1.5;
       for (const r of ripples) { // a pop leaves a ring spreading out along the surface, fading as it goes
         const dx = Math.abs(x - r.x);
         if (dx < r.age * 3.2 + 4) y += 1.7 * Math.cos(dx * 0.55 - r.age * 2.4) * Math.exp(-r.age * 0.4) * Math.exp(-dx / 12);
@@ -60,7 +61,7 @@ function Liquid() {
           px(x, y, RAMP[Math.min(RAMP.length - 1, i + (up ? 1 : 0))]);
         }
       }
-      if (Math.random() < 0.06) bubbles.push({ x: 4 + Math.random() * (CW - 8), y: CH + 2, v: 0.1 + Math.random() * 0.13, r: 2 + Math.floor(Math.random() * 3), ph: Math.random() * 6 });
+      if (Math.random() < 0.06) bubbles.push({ x: 4 + Math.random() * (CW - 8), y: CH + 2, v: 0.1 + Math.random() * 0.13, r: rmin + Math.floor(Math.random() * rvar), ph: Math.random() * 6 });
       bubbles = bubbles.filter((b) => {
         b.y -= b.v; b.x += Math.sin(b.y * 0.35 + b.ph) * 0.12;
         if (b.y > surf(b.x) + b.r) return true;
@@ -86,8 +87,8 @@ function Liquid() {
     if (still) return undefined;
     const id = setInterval(draw, 100);
     return () => clearInterval(id);
-  }, []);
-  return <canvas ref={ref} width={LW} height={LH} aria-hidden="true" className="absolute left-0 right-0 bottom-0 w-full pointer-events-none" style={{ height: 64, imageRendering: 'pixelated', opacity: 0.5 }} />;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} width={LW} height={LH} aria-hidden="true" className="absolute left-0 right-0 bottom-0 w-full pointer-events-none" style={{ height: h, imageRendering: 'pixelated', opacity: op }} />;
 }
 
 
@@ -102,15 +103,16 @@ function WeekCard({ w, own, state, tick, onClaim, size = 150 }) {
   return (
     <div className="flex-shrink-0 flex flex-col items-center gap-2" data-w={w}>
       <button disabled={!ready} onClick={onClaim} className="relative active:scale-95 transition-transform bp-card"
-        style={{ width: size, aspectRatio: '5 / 7', padding: 3, borderRadius: 16, background: ready ? ACC : colorOf(best, tick), textAlign: 'left',
-          boxShadow: ready ? `0 0 ${10 + Math.sin(tick * 4) * 3}px var(--color-accent-glow, var(--color-accent))` : best === 'L' ? '0 0 26px rgba(251,191,36,.4)' : 'none' }}>
+        style={{ width: size, aspectRatio: '5 / 7', padding: 3, borderRadius: 16, background: ready ? ACC : w === WEEKS ? '#39ff6a' : colorOf(best, tick), textAlign: 'left',
+          boxShadow: ready ? `0 0 ${10 + Math.sin(tick * 4) * 3}px var(--color-accent-glow, var(--color-accent))` : w === WEEKS ? '0 0 14px rgba(57,255,106,.45)' : best === 'L' ? '0 0 26px rgba(251,191,36,.4)' : 'none' }}>
         <div className="relative w-full h-full overflow-hidden bp-card-in" style={{ borderRadius: 13, background: '#050505' }}>
           <img src={artOf(w)} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover"
             style={{ imageRendering: 'pixelated', filter: best ? 'none' : ready ? 'grayscale(1) brightness(.7)' : 'grayscale(1) brightness(.35)' }} />
           <div className="absolute inset-x-0 top-0 flex justify-between p-2" style={{ background: 'linear-gradient(#000b, transparent)' }}>
-            <span style={{ font: `700 12px ${MONO}`, color: '#fff' }}>WEEK {w}</span>
+            <span style={{ font: `700 12px ${MONO}`, color: '#fff' }}>WEEK {w}{w === WEEKS && <span style={{ font: `700 8px ${MONO}`, letterSpacing: '.1em', color: '#39ff6a', marginLeft: 5 }}>+ BORDER</span>}</span>
             {best && <span style={{ font: `500 8px ${MONO}`, letterSpacing: '.12em', color: '#fff', alignSelf: 'center' }}>{VERS.find((v) => v[0] === best)[1]}</span>}
           </div>
+          {w === WEEKS && <Liquid cw={36} ch={9} h="16.7%" op={0.9} base={2} rmin={1} rvar={2} />}
           <div className="absolute inset-x-0 bottom-0 p-2 text-center" style={{ background: 'linear-gradient(transparent, #000e)' }}>
             {ready ? <span style={{ font: `800 12px ${MONO}`, letterSpacing: '.08em', background: ACC, color: ON_ACC, padding: '4px 10px', borderRadius: 7 }}>CLAIM</span>
               : locked ? <span style={{ font: `500 15px ${MONO}` }}>🔒</span>
