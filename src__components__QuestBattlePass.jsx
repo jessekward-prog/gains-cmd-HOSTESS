@@ -2,7 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Window } from './Modal';
 import { Reel, buildReel } from './ChestReel';
 import QuestVault from './QuestVault';
-import { RARITY } from '../lib/quest';
+import { RARITY as R0 } from '../lib/quest';
+const RARITY = R0.map(([n, c], i) => [n, ['#999999', '#2563d9', '#8b4fd8', '#d98a06'][i]]);
 
 const MONO = "'DM Mono', var(--font-mono), monospace";
 const DISPLAY = "'Manrope', var(--font-display), sans-serif";
@@ -15,9 +16,9 @@ const SEASON = { name: 'THE PLAGUE', endsAt: Date.UTC(2027, 1, 1) };
 const ART = ['wm61', 'wm27', 'wm64', 'wm46', 'wm36', 'wm70', 'wm56', 'wm36'];
 const artOf = (w) => `/quest/pass/${ART[w - 1]}.png`;
 const NAMES = ['Plague Doctor', 'Dance of Death', 'Triumph of Death', 'Danse Macabre', 'The Physician', 'Petrarch’s Death', 'The Denouncer', 'The Last Dance'];
-const VERS = [['C', 'COMMON', '#4a4a4a'], ['R', 'RARE', '#3aa0ff'], ['E', 'EPIC', '#c084fc'], ['L', 'LEGENDARY', '#fbbf24']];
-const WHEEL = [['R', 70, '#3aa0ff'], ['E', 25, '#c084fc'], ['L', 5, '#fbbf24']]; // odds, %
-const RAINBOW = (t) => `conic-gradient(from ${t * 9}deg, #ff5ea8, #fbbf24, #6dff3a, #3aa0ff, #c084fc, #ff5ea8)`;
+const VERS = [['C', 'COMMON', '#4a4a4a'], ['R', 'RARE', '#2563d9'], ['E', 'EPIC', '#8b4fd8'], ['L', 'LEGENDARY', '#d98a06']];
+const WHEEL = [['R', 70, '#2563d9'], ['E', 25, '#8b4fd8'], ['L', 5, '#d98a06']]; // odds, %
+const RAINBOW = (t) => `conic-gradient(from ${t * 9}deg, #ff5ea8, #d98a06, #6dff3a, #2563d9, #8b4fd8, #ff5ea8)`;
 const top = (own) => ['L', 'E', 'R', 'C'].find((r) => own[r]) || null;
 const colorOf = (r, t) => (r === 'L' ? RAINBOW(t) : (VERS.find((v) => v[0] === r) || [0, 0, '#2a2a2a'])[2]);
 
@@ -152,11 +153,11 @@ function Finale({ done, tick, size = 150 }) {
       <div style={{ width: size, aspectRatio: '5 / 7', padding: 3, borderRadius: 16, background: RAINBOW(tick), boxShadow: done ? '0 0 30px rgba(251,191,36,.5)' : 'none', opacity: done ? 1 : .85 }}>
         <div className="w-full h-full flex flex-col items-center justify-center text-center gap-2 px-3" style={{ borderRadius: 13, background: 'radial-gradient(circle at 50% 35%, #2a2208, #050505 70%)' }}>
           <span style={{ fontSize: 34 }}>{done ? '👑' : '🔒'}</span>
-          <span style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 800, color: '#fbbf24', lineHeight: 1.1 }}>PICK ANY<br />LEGENDARY</span>
+          <span style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 800, color: '#d98a06', lineHeight: 1.1 }}>PICK ANY<br />LEGENDARY</span>
           <span style={{ font: `500 8px ${MONO}`, letterSpacing: '.12em', color: '#bbb' }}>+ FINALE REWARD</span>
         </div>
       </div>
-      <span style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em', color: '#fbbf24' }}>COMPLETE ALL {WEEKS}</span>
+      <span style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em', color: '#d98a06' }}>COMPLETE ALL {WEEKS}</span>
     </div>
   );
 }
@@ -185,12 +186,12 @@ function Wheel({ onDone, onClose, onEdit, tick }) {
   };
   return (
     <div className="bp-reel absolute inset-0 z-10 flex flex-col items-center justify-center fx-fade" style={{ gap: 34, background: 'repeating-linear-gradient(to bottom, rgba(0,0,0,.94) 0 3px, rgba(0,0,0,.86) 3px 4px)', borderRadius: 28 }} onClick={() => tiles && !landed && setSkip(true)}>
-      <style>{"@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');.bp-reel span{margin-top:-32px!important;font-family:'Press Start 2P','DM Mono',monospace!important;font-size:10px!important;letter-spacing:.04em!important;box-shadow:none!important}"}</style>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');.bp-reel span{margin-top:-32px!important;font-family:'Press Start 2P','DM Mono',monospace!important;font-size:10px!important;letter-spacing:.04em!important;box-shadow:none!important;color:#fff!important}"}</style>
       <div style={{ font: `400 11px ${PX}`, color: ACC, textShadow: '2px 2px 0 #000' }}>{landed ? '' : 'SPIN FOR A BETTER CARD'}</div>
       {tiles ? <Reel centered w={150} h={210} tiles={tiles} seed={seed} skip={skip} render={(t, w) => <CardTile t={t} won={w} />} onLand={() => { setLanded(true); onDone(pick); }} />
         : <div className="flex flex-col items-center gap-3" style={{ font: `400 9px ${PX}`, color: '#ddd' }}>{WHEEL.map(([r, p, c]) => <div key={r}><span style={{ color: c }}>■</span> {VERS.find((v) => v[0] === r)[1].toUpperCase()} {p}%</div>)}</div>}
       {landed ? (
-        <button onClick={onEdit} style={pxBtn(RARITY[RI[pick]][1], '#000')}>EDIT CARD</button>
+        <button onClick={onEdit} style={pxBtn(RARITY[RI[pick]][1], RI[pick] === 3 ? '#000' : '#fff')}>EDIT CARD</button>
       ) : !tiles && (
         <button onClick={spin} style={pxBtn(ACC, ON_ACC)}>SPIN</button>
       )}
@@ -294,7 +295,7 @@ export default function QuestBattlePass({ onClose }) {
         </button>
         {!premium && (
           <button onClick={() => setPremium(true)} className="bp-prem" style={{ height: 52, borderRadius: 16, background: RAINBOW(tick), padding: 2 }}>
-            <span className="flex items-center justify-center gap-2 w-full h-full bp-prem-in" style={{ borderRadius: 14, background: 'var(--color-bg-0)', fontSize: 15, fontWeight: 800 }}><span style={{ color: '#fbbf24' }}>★</span> Unlock premium</span>
+            <span className="flex items-center justify-center gap-2 w-full h-full bp-prem-in" style={{ borderRadius: 14, background: 'var(--color-bg-0)', fontSize: 15, fontWeight: 800 }}><span style={{ color: '#d98a06' }}>★</span> Unlock premium</span>
           </button>
         )}
       </div>
