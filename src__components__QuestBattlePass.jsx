@@ -293,9 +293,12 @@ export default function QuestBattlePass({ onClose }) {
           style={{ height: 58, borderRadius: 18, fontWeight: 800, fontSize: 16, background: spinsLeft ? ACC : 'var(--color-bg-2)', color: spinsLeft ? ON_ACC : 'var(--color-text-tertiary)' }}>
           {!cur?.C ? 'Claim this week’s card first' : spinsLeft ? `Spin the wheel (${spinsLeft})` : 'No spins left. Work out to earn more'}
         </button>
-        <button disabled={premium} onClick={() => setPremium(true)} className="bp-phos active:scale-[.98] transition-transform" style={{ opacity: premium ? 0.85 : 1 }}>
-          <style>{"@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');.bp-phos{position:relative;overflow:hidden;height:56px;border-radius:0;background:#1a0c00;border:4px solid #ff8a1f;box-shadow:inset 0 0 0 2px #1a0c00,inset 0 0 0 4px #7a3d08,4px 4px 0 #000;font:400 12px 'Press Start 2P','DM Mono',monospace;letter-spacing:.06em;color:#ffa02e;text-shadow:2px 2px 0 #7a3d08;image-rendering:pixelated}.bp-phos:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(0,0,0,.5) 0 1px,transparent 1px 3px)}.bp-phos:after{content:'';position:absolute;top:0;bottom:0;width:36px;left:-40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,160,46,.38),transparent);animation:bpPhos 2.8s linear infinite}.bp-phos:disabled:after{animation-duration:5s}@keyframes bpPhos{to{left:100%}}"}</style>
-          <span style={{ position: 'relative', zIndex: 1 }}>{premium ? '> BATTLE PASS ACTIVE' : '> BUY BATTLE PASS'}</span>
+        <button disabled={premium} onClick={() => setPremium(true)} className={`active:scale-[.98] transition-transform ${premium ? '' : 'bp-crt'}`}
+          style={premium
+            ? { height: 52, borderRadius: 16, fontWeight: 800, fontSize: 15, background: '#2f8f46', color: '#fff' }
+            : { height: 52, borderRadius: 16, fontWeight: 800, fontSize: 15, background: '#1a0c00', border: '2px solid #ff8a1f', color: '#ffa02e', textShadow: '0 0 8px rgba(255,138,31,.7)', letterSpacing: '.04em' }}>
+          <style>{".bp-crt{position:relative;overflow:hidden}.bp-crt:before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px)}.bp-crt:after{content:'';position:absolute;top:0;bottom:0;width:36px;left:-40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,160,46,.3),transparent);animation:bpCrt 2.8s linear infinite}@keyframes bpCrt{to{left:100%}}"}</style>
+          <span style={{ position: 'relative', zIndex: 1 }}>{premium ? '✓ Battle pass active' : 'Buy battle pass'}</span>
         </button>
       </div>
       <div className="text-center" style={{ marginTop: 10, font: `400 10px ${MONO}`, color: 'var(--color-text-tertiary)' }}>Preview: demo progress, nothing is saved yet.</div>
