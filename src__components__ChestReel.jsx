@@ -78,7 +78,7 @@ export default function ChestReel({ loot, seed, skip = false, onLand }) {
  * ticking as each passes, then burst in its rarity's colour (RARITY, unless
  * the tile carries its own `col`/`name`). `skip` jumps straight to the end.
  */
-export function Reel({ tiles, seed, skip = false, onLand, render, w: TW = 104, h: TH = 118 }) {
+export function Reel({ tiles, seed, skip = false, onLand, render, centered = false, w: TW = 104, h: TH = 118 }) {
   const STEP = TW + GAP;
   const won = tiles[LAND];
   const wrap = useRef(null), strip = useRef(null), ptr = useRef(null), skipRef = useRef(skip), tilesRef = useRef(tiles);
@@ -89,7 +89,7 @@ export function Reel({ tiles, seed, skip = false, onLand, render, w: TW = 104, h
 
   useEffect(() => {
     let raf, last = -1, t0 = null;
-    const off = (seeded(`${seed}|reel|off`) - 0.5) * TW * 0.6; // don't always stop dead centre
+    const off = centered ? 0 : (seeded(`${seed}|reel|off`) - 0.5) * TW * 0.6; // don't always stop dead centre
     const draw = (now) => {
       if (t0 == null) t0 = now;
       const w = wrap.current?.clientWidth || 340;

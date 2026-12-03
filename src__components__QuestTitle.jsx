@@ -14,6 +14,7 @@ import SceneSheet from './QuestScene';
 import { PLACES, placeOf } from '../lib/places';
 import ConfirmDialog from './ConfirmDialog';
 import useRepStartPrompt from './RepStartPrompt';
+import QuestBattlePass from './QuestBattlePass';
 import QuestHeroCard, { MiniHeroCard, featuredCards } from './QuestHeroCard';
 import { isMarker } from '../lib/history';
 import { buildBlocks } from '../lib/focus';
@@ -218,6 +219,7 @@ function QuestTitleView({ onNavigate, play }) {
   const { offer: offerSensor, prompts } = useRepStartPrompt();
 
   const [cardOpen, setCardOpen] = useState(false);
+  const [passOpen, setPassOpen] = useState(false);
   const [sceneOpen, setSceneOpen] = useState(false);
   const today = new Date();
   const place = placeOf(prof.place, Math.round(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 864e5));
@@ -592,12 +594,13 @@ function QuestTitleView({ onNavigate, play }) {
           decode on it: they fade in with the bar instead. */}
       <div ref={barRef} data-ascii="fade" className="sticky bottom-0 z-10 flex gap-2 px-3.5 pb-3"
         style={{ paddingTop: 22, marginTop: -6, background: 'linear-gradient(to bottom, transparent, var(--q-nav-bg, var(--color-bg-0)) 20px)' }}>
-        <button data-ascii="skip" onClick={() => setCardOpen(true)} className="flex-1 min-w-0 h-[62px] rounded-[20px] bg-bg-2 font-bold text-[15px]" style={{ boxShadow: `inset 0 0 0 1.5px ${tier[2]}` }}>Hero card</button>
+        <button data-ascii="skip" onClick={() => setPassOpen(true)} className="flex-1 min-w-0 h-[62px] rounded-[20px] bg-bg-2 font-bold text-[15px]" style={{ boxShadow: `inset 0 0 0 1.5px ${tier[2]}` }}>Battle pass<span className="block text-text-tertiary" style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em', marginTop: 1 }}>(beta)</span></button>
         <button data-ascii="skip" onClick={program ? begin : () => onNavigate('programs')} className="flex-[2] min-w-0 h-[62px] rounded-[20px] bg-accent q-cta font-extrabold text-[17px]" style={{ color: 'var(--color-on-accent)' }}>
           {!program ? 'Make a program' : isOngoing ? 'Continue quest' : activeWorkout ? 'Start new quest' : 'Begin quest'}
         </button>
       </div>
       {cardOpen && <QuestHeroCard open onClose={() => setCardOpen(false)} />}
+      {passOpen && <QuestBattlePass onClose={() => setPassOpen(false)} />}
       <SceneSheet open={sceneOpen} onClose={() => setSceneOpen(false)} prof={prof} skin={sceneSkin}
         save={(fn) => updProf(fn).catch((e) => showToast('Not saved: ' + e.message, 'error'))} />
 

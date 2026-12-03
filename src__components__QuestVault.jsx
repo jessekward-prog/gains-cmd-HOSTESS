@@ -104,7 +104,7 @@ function useThumbs(ids, art) {
  * inspect it, "Use this card" to make it your hero card, or Customise it —
  * one customise per copy you own, and what it can change rises with rarity.
  */
-export default function QuestVault({ onClose, onCloseAll, autoOpen = false }) {
+export default function QuestVault({ onClose, onCloseAll, autoOpen = false, forgeId = 0 }) {
   const { prof, vault } = useQuest();
   const { saveQuest } = useWorkout();
   const { showToast } = useToast();
@@ -185,6 +185,7 @@ export default function QuestVault({ onClose, onCloseAll, autoOpen = false }) {
   else if (dt < 1.2) deg = 180 * (1 - Math.pow(1 - (dt - 0.7) / 0.5, 3));
   else deg = 180;
   const infoOp = Math.min(1, Math.max(0, (dt - 1.2) / 0.3));
+  useEffect(() => { if (forgeId) startForge(forgeId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const fc = forge ? CARDS[forge.slot - 1] : null;
   const rights = fc ? FORGE_RIGHTS[fc.rarity] : null;
   const fcard = forge ? { ...fc, name: forge.name, style: forge.style, pal: forge.pal } : null;
