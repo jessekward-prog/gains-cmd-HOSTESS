@@ -293,11 +293,11 @@ export default function QuestBattlePass({ onClose }) {
           style={{ height: 58, borderRadius: 18, fontWeight: 800, fontSize: 16, background: spinsLeft ? ACC : 'var(--color-bg-2)', color: spinsLeft ? ON_ACC : 'var(--color-text-tertiary)' }}>
           {!cur?.C ? 'Claim this week’s card first' : spinsLeft ? `Spin the wheel (${spinsLeft})` : 'No spins left. Work out to earn more'}
         </button>
-        {!premium && (
-          <button onClick={() => setPremium(true)} className="bp-prem" style={{ height: 52, borderRadius: 16, background: RAINBOW(tick), padding: 2 }}>
-            <span className="flex items-center justify-center gap-2 w-full h-full bp-prem-in" style={{ borderRadius: 14, background: 'var(--color-bg-0)', fontSize: 15, fontWeight: 800 }}><span style={{ color: '#d98a06' }}>★</span> Unlock premium</span>
-          </button>
-        )}
+        <button disabled={premium} onClick={() => setPremium(true)} className="bp-prem" style={{ height: 52, borderRadius: 16, background: premium ? '#2f8f46' : RAINBOW(tick), padding: 2 }}>
+          <span className="flex items-center justify-center gap-2 w-full h-full bp-prem-in" style={{ borderRadius: 14, background: 'var(--color-bg-0)', fontSize: 15, fontWeight: 800 }}>
+            {premium ? <><span style={{ color: '#6dff3a' }}>✓</span> Battle pass active</> : <><span style={{ color: '#d98a06' }}>★</span> Buy battle pass</>}
+          </span>
+        </button>
       </div>
       <div className="text-center" style={{ marginTop: 10, font: `400 10px ${MONO}`, color: 'var(--color-text-tertiary)' }}>Preview: demo progress, nothing is saved yet.</div>
 
