@@ -185,12 +185,12 @@ function Wheel({ onDone, onClose, onEdit, tick }) {
   };
   return (
     <div className="bp-reel absolute inset-0 z-10 flex flex-col items-center justify-center fx-fade" style={{ gap: 34, background: 'repeating-linear-gradient(to bottom, rgba(0,0,0,.94) 0 3px, rgba(0,0,0,.86) 3px 4px)', borderRadius: 28 }} onClick={() => tiles && !landed && setSkip(true)}>
-      <style>{"@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');.bp-reel span{font-family:'Press Start 2P','DM Mono',monospace!important;font-size:10px!important;letter-spacing:.04em!important;box-shadow:none!important}"}</style>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');.bp-reel span{margin-top:-16px!important;font-family:'Press Start 2P','DM Mono',monospace!important;font-size:10px!important;letter-spacing:.04em!important;box-shadow:none!important}"}</style>
       <div style={{ font: `400 11px ${PX}`, color: ACC, textShadow: '2px 2px 0 #000' }}>{landed ? '' : 'SPIN FOR A BETTER CARD'}</div>
       {tiles ? <Reel centered w={150} h={210} tiles={tiles} seed={seed} skip={skip} render={(t, w) => <CardTile t={t} won={w} />} onLand={() => { setLanded(true); onDone(pick); }} />
         : <div className="flex flex-col items-center gap-3" style={{ font: `400 9px ${PX}`, color: '#ddd' }}>{WHEEL.map(([r, p, c]) => <div key={r}><span style={{ color: c }}>■</span> {VERS.find((v) => v[0] === r)[1].toUpperCase()} {p}%</div>)}</div>}
       {landed ? (
-        <button onClick={onEdit} style={pxBtn(pick === 'L' ? RAINBOW(tick) : ACC, pick === 'L' ? '#000' : ON_ACC)}>EDIT CARD</button>
+        <button onClick={onEdit} style={pxBtn(RARITY[RI[pick]][1], '#000')}>EDIT CARD</button>
       ) : !tiles && (
         <button onClick={spin} style={pxBtn(ACC, ON_ACC)}>SPIN</button>
       )}
