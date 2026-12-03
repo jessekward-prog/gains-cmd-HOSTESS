@@ -98,11 +98,11 @@ function useClock() {
   return t;
 }
 
-function WeekCard({ w, own, state, tick, onClaim, size = 150 }) {
+function WeekCard({ w, own, state, tick, onClaim, onOpen, size = 150 }) {
   const best = top(own), ready = state === 'ready', locked = state === 'locked';
   return (
     <div className="flex-shrink-0 flex flex-col items-center gap-2" data-w={w}>
-      <button disabled={!ready} onClick={onClaim} className="relative active:scale-95 transition-transform bp-card"
+      <button disabled={!ready && !onOpen} onClick={onOpen || onClaim} className="relative active:scale-95 transition-transform bp-card"
         style={{ width: size, aspectRatio: '5 / 7', padding: 3, borderRadius: 16, background: ready ? ACC : w === WEEKS ? '#39ff6a' : colorOf(best, tick), textAlign: 'left',
           boxShadow: ready ? `0 0 ${10 + Math.sin(tick * 4) * 3}px var(--color-accent-glow, var(--color-accent))` : w === WEEKS ? '0 0 14px rgba(57,255,106,.45)' : best === 'L' ? '0 0 26px rgba(251,191,36,.4)' : 'none' }}>
         <div className="relative w-full h-full overflow-hidden bp-card-in" style={{ borderRadius: 13, background: '#050505' }}>
@@ -112,7 +112,7 @@ function WeekCard({ w, own, state, tick, onClaim, size = 150 }) {
             <span style={{ font: `700 12px ${MONO}`, color: '#fff' }}>WEEK {w}{w === WEEKS && <span style={{ font: `700 8px ${MONO}`, letterSpacing: '.1em', color: '#39ff6a', marginLeft: 5 }}>+ BORDER</span>}</span>
             {best && <span style={{ font: `500 8px ${MONO}`, letterSpacing: '.12em', color: '#fff', alignSelf: 'center' }}>{VERS.find((v) => v[0] === best)[1]}</span>}
           </div>
-          {w === WEEKS && <Liquid cw={36} ch={9} h="16.7%" op={0.9} base={2} rmin={1} rvar={2} />}
+          {w === WEEKS && <Liquid cw={Math.round(size / 4)} ch={Math.round(size * 0.058)} h="16.7%" op={0.9} base={2} rmin={1} rvar={2} />}
           <div className="absolute inset-x-0 bottom-0 p-2 text-center" style={{ background: 'linear-gradient(transparent, #000e)' }}>
             {ready ? <span style={{ font: `800 12px ${MONO}`, letterSpacing: '.08em', background: ACC, color: ON_ACC, padding: '4px 10px', borderRadius: 7 }}>CLAIM</span>
               : locked ? <span style={{ font: `500 15px ${MONO}` }}>🔒</span>
@@ -125,6 +125,23 @@ function WeekCard({ w, own, state, tick, onClaim, size = 150 }) {
           <span key={r} title={n} style={{ width: 22, height: 6, borderRadius: 3, background: own[r] ? colorOf(r, tick) : '#2a2a2a' }} />
         ))}
       </div>
+    </div>
+  );
+}
+
+function CardViewer({ w, own, state, tick, onClaim, onClose }) {
+  const ready = state === 'ready';
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-5 fx-fade" style={{ background: 'rgba(0,0,0,.9)', borderRadius: 28 }} onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()}>
+        <WeekCard w={w} own={own} state={state} tick={tick} onClaim={onClaim} size={290} />
+      </div>
+      <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+        {VERS.map(([r, n, c]) => (
+          <span key={r} style={{ padding: '5px 9px', borderRadius: 8, font: `700 9px ${MONO}`, letterSpacing: '.08em', background: own[r] ? colorOf(r, tick) : '#1c1c1c', color: own[r] ? '#000' : '#666' }}>{n.toUpperCase()}</span>
+        ))}
+      </div>
+      <button onClick={(e) => { e.stopPropagation(); onClose(); }} style={{ height: 48, padding: '0 32px', borderRadius: 16, background: 'var(--color-bg-2)', color: 'var(--color-text-primary)', fontWeight: 700, fontSize: 14 }}>{ready ? 'Close' : 'Done'}</button>
     </div>
   );
 }
@@ -199,6 +216,7 @@ export default function QuestBattlePass({ onClose }) {
   const [used, setUsed] = useState(0);
   const [wheel, setWheel] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [view, setView] = useState(0);
   const trackRef = useRef(null);
   const daysLeft = Math.max(0, Math.ceil((SEASON.endsAt - Date.now()) / 864e5));
 
@@ -262,7 +280,7 @@ export default function QuestBattlePass({ onClose }) {
       <div ref={trackRef} className="flex items-start overflow-x-auto" style={{ marginTop: 2, padding: '14px 16px 16px', scrollbarWidth: 'none' }}>
         {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => (
           <Fragment key={w}>
-            <WeekCard w={w} own={own[w] || {}} state={weekState(w)} tick={tick} onClaim={() => claim(w)} />
+            <WeekCard w={w} own={own[w] || {}} state={weekState(w)} tick={tick} onOpen={() => setView(w)} />
             <Arrow state={w + 1 === DEMO_WEEK && !own[DEMO_WEEK]?.C ? 'ready' : w + 1 > DEMO_WEEK ? 'locked' : 'done'} />
           </Fragment>
         ))}
@@ -282,6 +300,7 @@ export default function QuestBattlePass({ onClose }) {
       </div>
       <div className="text-center" style={{ marginTop: 10, font: `400 10px ${MONO}`, color: 'var(--color-text-tertiary)' }}>Preview: demo progress, nothing is saved yet.</div>
 
+      {view > 0 && <CardViewer w={view} own={own[view] || {}} state={weekState(view)} tick={tick} onClaim={() => claim(view)} onClose={() => setView(0)} />}
       {wheel && <Wheel tick={tick} onDone={(r) => { award(r); setUsed((u) => u + 1); }} onClose={() => setWheel(false)} onEdit={() => { setWheel(false); setEdit(true); }} />}
       {edit && <QuestVault forgeId={DEMO_CARD} onClose={() => setEdit(false)} />}
     </Window>
