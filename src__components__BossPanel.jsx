@@ -92,6 +92,7 @@ export default function BossPanel({ skin }) {
   const { boss, nextAt, beaten } = useWeeklyBoss();
   const { prof, updProf } = useQuest();
   const [packOpen, setPackOpen] = useState(false);
+  const claiming = useRef(false);
   const haptics = useHaptics();
   // Not paused under the decode wave: the boss is skipped by it, so it would
   // stand frozen in plain sight and then lurch into motion when the wave ends.
@@ -141,8 +142,12 @@ export default function BossPanel({ skin }) {
   const spr = BOSS_SPRITES[key], [fx, fy, z] = FACE[key];
   const left = beaten ? 0 : Math.max(0, BOSS_GROUPS - boss.fights.length);
   const won = BOSS_GROUPS - left;
-  const loot = beaten && prof.bossLoot === boss.week;
-  const claim = () => { updProf((p) => ({ ...p, packs: (p.packs || 0) + 1, bossLoot: null })).then(() => setPackOpen(true)).catch(() => {}); };
+  const loot = !!prof.bossLoot; // any week's: last week's stays claimable after Monday
+  const claim = () => {
+    if (claiming.current) return;
+    claiming.current = true;
+    updProf((p) => ({ ...p, packs: (p.packs || 0) + 1, bossLoot: null })).then(() => setPackOpen(true)).catch(() => {}).finally(() => { claiming.current = false; });
+  };
   const wait = nextAt && nextAt > Date.now() ? Math.ceil((nextAt - Date.now()) / 3600e3) : 0;
   const since = frame - tapAt; // frames of 100 ms
   const acting = act && art[act] && since >= 0 && since < spr.n[act] * ACT + 2;
@@ -157,7 +162,8 @@ export default function BossPanel({ skin }) {
   const hud = skin || {}, hp = left / BOSS_GROUPS, hpCol = !hud.hp || hud.hp === 'classic' ? full : hud.hp;
   const words = BOSS_WORDS[boss.region];
   const cry = boss.cry || `It has come for your ${words}.`;
-  const info = beaten ? (loot ? 'Beaten · tap to claim your loot' : 'Beaten this week · loot claimed · A new boss rises on Monday')
+  const info = loot ? (beaten ? 'Beaten · tap to claim your loot' : 'Last week’s boss dropped loot · tap to claim it')
+    : beaten ? 'Beaten this week · loot claimed · A new boss rises on Monday'
     : `“${cry}” · ${words}: ${boss.exercise}, ${BOSS_GROUP_SETS} set to failure · ${wait ? `back in ${wait} h` : 'fight it at the start of your next workout'} · win ${BOSS_GROUPS} fights for a card pack`;
   return (<>
     <button onClick={() => { setTapAt(frame); haptics.success(); if (loot) claim(); }} aria-label={`Weekly boss: ${boss.name}. ${beaten ? 'Defeated.' : `${left} of ${BOSS_GROUPS} HP left.`} ${info}`}

@@ -172,7 +172,7 @@ console.log('event checks passed');
   assert.ok(!Q.bossOfferable(p1.boss, wk, t0 + 47 * 3600e3));                 // not within 48 h
   assert.ok(Q.bossOfferable(p1.boss, wk, t0 + 48 * 3600e3));
   const p2 = Q.recordBossFight(p1, wk, 'w2', new Date(t0 + 50 * 3600e3).toISOString());
-  assert.equal(p2.bossBeat, wk); assert.equal(p2.packs, 1);
+  assert.equal(p2.bossBeat, wk); assert.equal(p2.bossLoot, wk); assert.equal(p2.packs, 0); // the pack waits to be claimed
   assert.equal(Q.bossNextAt(p2.boss), null); assert.ok(!Q.bossOfferable(p2.boss, wk, t0 + 200 * 3600e3));
   assert.equal(Q.recordBossFight(p2, wk, 'w3'), p2);                          // already beaten
 }

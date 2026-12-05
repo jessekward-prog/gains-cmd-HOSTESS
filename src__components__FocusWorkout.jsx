@@ -393,16 +393,18 @@ const loadLabel = (e) => {
 
 // Reps per session as a line, for exercises on Auto weight.
 function RepTrend({ pts }) {
-  const W = 300, H = 56, P = 6, lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(1, hi - lo);
-  const xy = pts.map((v, i) => [P + (i * (W - 2 * P)) / (pts.length - 1), H - P - ((v - lo) / span) * (H - 2 * P)]);
-  const [lx, ly] = xy[xy.length - 1], d = pts[pts.length - 1] - pts[pts.length - 2];
+  const hi = Math.max(...pts), d = pts[pts.length - 1] - pts[pts.length - 2];
   return (
     <div className="flex-1 min-w-0" aria-label={`Reps per session: ${pts.join(', ')}`}>
       <div className="flex justify-between text-text-tertiary" style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em' }}><span>REPS · LAST {pts.length}</span><span style={{ color: d > 0 ? 'var(--g-ok)' : 'var(--color-text-primary)' }}>{d > 0 ? `▲ +${d}` : d < 0 ? `▼ ${d} · PUSH` : '= SAME · PUSH'}</span></div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H, display: 'block' }} preserveAspectRatio="none">
-        <polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--color-text-primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        <circle cx={lx} cy={ly} r="3.5" fill="var(--color-text-primary)" />
-      </svg>
+      <div className="mt-1 flex items-end gap-1.5" style={{ height: 56 }}>
+        {pts.map((v, i) => (
+          <div key={i} className="flex-1 min-w-0 flex flex-col items-center justify-end" style={{ opacity: i === pts.length - 1 ? 1 : 0.5 }}>
+            <span className="text-text-primary" style={{ font: `600 10px ${MONO}` }}>{v}</span>
+            <div className="w-full rounded-[3px] bg-text-primary" style={{ height: Math.max(4, (v / hi) * 34) }} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
