@@ -391,11 +391,11 @@ const loadLabel = (e) => {
   return num(w) === 0 ? 'BW' : `${fmtW(w)} kg`;
 };
 
-function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer, onSkip, onClaim }) {
+function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer, onSkip, onClaim, pick = null, onPick = null }) {
   const d = defeated >= 0 ? blocks[defeated] : null;
   const dSets = d ? d.indices.flatMap((i) => exercises[i].sets.filter((s) => s.completed)) : [];
   const dVol = dSets.reduce((a, s) => a + num(s.weight) * num(s.reps), 0);
-  const n = next >= 0 ? blocks[next] : null, n0 = n && exercises[n.indices[0]];
+  const n = next >= 0 ? blocks[next] : null;
   const left = intro ? Math.max(0, intro.left) : timer.remaining, total = intro ? intro.total : timer.total;
   const { settings } = useWorkout();
   const cat = useCatalog();
@@ -405,26 +405,13 @@ function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer,
   // exact-match the library, so without the fuzzy step the frame is almost
   // always blank. `guess` drops a weak one rather than show the wrong movement;
   // the ExerciseInfo modal is still the way to pin a name by hand.
-  const upNext = n && n.kind !== 'cardio'
+  const upNextOf = (n) => n && n.kind !== 'cardio'
     ? n.indices.map((i) => exercises[i]).filter(Boolean)
       .map((e) => ({ e, art: cat ? guess(e.name, settings?.exerciseLinks || {}, cat) : null }))
     : [];
-  return (
-    <div className="flex-1 bg-bg-1 rounded-[28px] p-5 flex flex-col">
-      <div className="flex-1 flex flex-col min-h-0">
-      {d && (
-        <>
-          <div className="flex items-center gap-3">
-            <span className="w-9 h-9 rounded-full flex items-center justify-center font-bold flex-shrink-0" style={{ background: 'var(--g-ok)', color: 'var(--g-ok-ink)' }}>✓</span>
-            <div className="min-w-0">
-              <div className="text-base font-bold text-text-secondary truncate">{blockName(exercises, d)} defeated</div>
-              <div className="mt-0.5 text-text-tertiary" style={{ font: `400 11px ${MONO}` }}>{dSets.length} sets · {Math.round(dVol).toLocaleString()} kg moved</div>
-            </div>
-          </div>
-          {n && <div className="h-px bg-bg-3 my-3" />}
-        </>
-      )}
-      {n && (
+  const enc = (bi) => {
+    const n = blocks[bi], n0 = exercises[n.indices[0]], upNext = upNextOf(n);
+    return (
         <>
           <div className="flex justify-between items-center">
             <span className="text-accent" style={{ font: `600 11px ${MONO}`, letterSpacing: '.16em' }}>NEXT ENCOUNTER · {next + 1} OF {blocks.length}</span>
@@ -469,7 +456,42 @@ function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer,
             </div>
           )}
         </>
+    );
+  };
+  // Swiping the next-encounter card picks which one the rest timer ends on.
+  const pager = useRef(null), settle = useRef(null);
+  useEffect(() => {
+    const el = pager.current; if (!el || !pick) return;
+    const k = pick.indexOf(next); if (k >= 0 && Math.abs(el.scrollLeft - k * el.clientWidth) > 4) el.scrollTo({ left: k * el.clientWidth, behavior: 'auto' });
+  }, [next, pick?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onPager = () => {
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      const el = pager.current; if (!el) return;
+      const bi = pick[Math.round(el.scrollLeft / el.clientWidth)];
+      if (bi != null && bi !== next) onPick(bi);
+    }, 120);
+  };
+  return (
+    <div className="flex-1 bg-bg-1 rounded-[28px] p-5 flex flex-col">
+      <div className="flex-1 flex flex-col min-h-0">
+      {d && (
+        <>
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-full flex items-center justify-center font-bold flex-shrink-0" style={{ background: 'var(--g-ok)', color: 'var(--g-ok-ink)' }}>✓</span>
+            <div className="min-w-0">
+              <div className="text-base font-bold text-text-secondary truncate">{blockName(exercises, d)} defeated</div>
+              <div className="mt-0.5 text-text-tertiary" style={{ font: `400 11px ${MONO}` }}>{dSets.length} sets · {Math.round(dVol).toLocaleString()} kg moved</div>
+            </div>
+          </div>
+          {n && <div className="h-px bg-bg-3 my-3" />}
+        </>
       )}
+      {pick ? (
+        <div ref={pager} onScroll={onPager} className="flex-1 min-h-0 flex overflow-x-auto snap-x snap-mandatory q-pager" style={{ scrollbarWidth: 'none', overscrollBehaviorX: 'contain' }}>
+          {pick.map((bi) => <div key={bi} data-bi={bi} className="w-full flex-none snap-center flex flex-col min-h-0">{enc(bi)}</div>)}
+        </div>
+      ) : n && enc(next)}
       </div>
       {onClaim && (
         <button onClick={onClaim} className="mt-1 w-full h-[62px] rounded-[20px] font-extrabold text-[17px]" style={{ background: '#ff2222', color: '#fff' }}>Quest clear · open the loot</button>
@@ -1814,7 +1836,9 @@ export default function FocusWorkout({
             intro={introOn ? { left: (introEnd - Date.now()) / 1000, total: 4, label: 'SETTING OFF' }
               : qPhase === 'victory' && !resting && qWin ? { left: (qWin.at + 3800 - Date.now()) / 1000, total: 3.8, label: 'ONWARD' } : null}
             timer={timer} onSkip={introOn ? () => setIntroOff(true) : qPhase === 'victory' ? skipVictory : skipRest}
-            onClaim={qClear ? onQuestClear : null} />
+            onClaim={qClear ? onQuestClear : null}
+            pick={qPhase === 'walk' && !qClear && !introOn && resting && !blockStarted ? (() => { const p = blocks.map((b, i) => i).filter((i) => !blockDone(exercises, blocks[i]) && !blocks[i].indices.some((x) => exercises[x].sets.some((st) => st.completed))); return p.length > 1 ? p : null; })() : null}
+            onPick={openBlock} />
   ) : null;
 
   const body = (
