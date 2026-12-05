@@ -40,7 +40,7 @@ import * as api from '../lib/api';
 import { useWorkout } from '../context/WorkoutContext';
 import { useTheme } from '../context/ThemeContext';
 import { aggressionOf, acceptLevelUp, snoozeLevelUp } from '../lib/levelup';
-import { exerciseConfig, nextSetNow } from '../lib/autofail';
+import { exerciseConfig, nextSetNow, repTrend } from '../lib/autofail';
 import { CALIBRATE_MS, QUIET_MS } from '../lib/repcount';
 import { aiOn } from '../lib/ai';
 
@@ -391,7 +391,23 @@ const loadLabel = (e) => {
   return num(w) === 0 ? 'BW' : `${fmtW(w)} kg`;
 };
 
-function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer, onSkip, onClaim, pick = null, onPick = null }) {
+// Reps per session as a line, for exercises on Auto weight.
+function RepTrend({ pts }) {
+  const W = 300, H = 56, P = 6, lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(1, hi - lo);
+  const xy = pts.map((v, i) => [P + (i * (W - 2 * P)) / (pts.length - 1), H - P - ((v - lo) / span) * (H - 2 * P)]);
+  const [lx, ly] = xy[xy.length - 1];
+  return (
+    <div className="flex-1 min-w-0" aria-label={`Reps per session: ${pts.join(', ')}`}>
+      <div className="flex justify-between text-text-tertiary" style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em' }}><span>REPS · LAST {pts.length} SESSIONS</span><span>{pts[pts.length - 1]}</span></div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H, display: 'block' }} preserveAspectRatio="none">
+        <polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--color-text-primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <circle cx={lx} cy={ly} r="3.5" fill="var(--color-text-primary)" />
+      </svg>
+    </div>
+  );
+}
+
+function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer, onSkip, onClaim, pick = null, onPick = null, history = null }) {
   const d = defeated >= 0 ? blocks[defeated] : null;
   const dSets = d ? d.indices.flatMap((i) => exercises[i].sets.filter((s) => s.completed)) : [];
   const dVol = dSets.reduce((a, s) => a + num(s.weight) * num(s.reps), 0);
@@ -411,6 +427,8 @@ function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer,
     : [];
   const enc = (bi) => {
     const n = blocks[bi], n0 = exercises[n.indices[0]], upNext = upNextOf(n);
+    const pts = n.kind !== 'cardio' && n.indices.length === 1 && n0.autoApplied && history ? repTrend(history, n0.name) : [];
+    const trend = pts.length > 1;
     return (
         <>
           <div className="flex justify-between items-center">
@@ -427,8 +445,9 @@ function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer,
             // instead and squashed the art to 45x74. The panel is 325 wide
             // inside its padding: two 100s and a 10px gap come to 210, three
             // come to 320, so a tri-set still lays out without wrapping.
+            <div className={trend ? 'mt-2 flex items-center gap-3' : undefined}>
             <div className="mt-2 grid justify-center gap-x-2.5"
-              style={{ gridTemplateColumns: `repeat(${upNext.length}, minmax(0, ${upNext.length > 1 ? 100 : 120}px))` }}>
+              style={{ gridTemplateColumns: `repeat(${upNext.length}, minmax(0, ${upNext.length > 1 ? 100 : 120}px))`, ...(trend ? { width: 120, flex: 'none' } : {}) }}>
               {upNext.map(({ e, art }, k) => {
                 // Something has to say what the number underneath is: in a
                 // superset that's the member's name, and for a lone exercise
@@ -453,6 +472,8 @@ function QuestTravel({ exercises, blocks, defeated, next, walking, intro, timer,
                 </div>
                 );
               })}
+            </div>
+            {trend && <RepTrend pts={pts} />}
             </div>
           )}
         </>
@@ -1838,7 +1859,7 @@ export default function FocusWorkout({
             timer={timer} onSkip={introOn ? () => setIntroOff(true) : qPhase === 'victory' ? skipVictory : skipRest}
             onClaim={qClear ? onQuestClear : null}
             pick={qPhase === 'walk' && !qClear && !introOn && resting && !blockStarted ? (() => { const p = exercises[block.indices[0]]?.boss ? [] : blocks.map((b, i) => i).filter((i) => !exercises[blocks[i].indices[0]]?.boss && !blockDone(exercises, blocks[i]) && !blocks[i].indices.some((x) => exercises[x].sets.some((st) => st.completed))); return p.length > 1 ? p : null; })() : null}
-            onPick={openBlock} />
+            onPick={openBlock} history={history} />
   ) : null;
 
   const body = (

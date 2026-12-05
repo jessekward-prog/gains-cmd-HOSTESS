@@ -168,3 +168,17 @@ export function replay(history, name, agg, rulesOverride) {
   });
   return { rows, range: rng, inc: step };
 }
+
+/** Total counted reps per past session of `name`, oldest → newest (last `n`). For the rest-screen trend line. */
+export function repTrend(history, name, n = 8) {
+  const out = [];
+  for (const h of sessionsOf(history)) {
+    let exs = h.exercises;
+    if (typeof exs === 'string') { try { exs = JSON.parse(exs); } catch { continue; } }
+    const ex = (exs || []).find((e) => e.name === name && !e.boss);
+    const reps = (ex?.sets || []).filter((x) => x.type !== 'drop' && x.completed).map((x) => parseInt(x.reps, 10)).filter((r) => r > 0);
+    if (reps.length) out.push(reps.reduce((a, b) => a + b, 0));
+    if (out.length === n) break;
+  }
+  return out.reverse();
+}
