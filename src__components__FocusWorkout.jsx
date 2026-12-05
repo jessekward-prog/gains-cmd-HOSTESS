@@ -1112,15 +1112,13 @@ export default function FocusWorkout({
     }
     const lastSets = (last?.sets || []).filter((x) => x.type !== 'drop');
     const sets = Array.from({ length: BOSS_GROUP_SETS }, () => ({ reps: 'failure', weight: String(num(lastSets[0]?.weight) || ''), completed: false }));
-    // Added at the end of the list (so planned quest events keep their places)
-    // but opened now; after it, the workout carries on from your first exercise.
+    // Taken at the start, fought last: appended as the final, optional block.
     updateWorkout((prev) => (prev ? {
       ...prev,
       exercises: [...prev.exercises, { name, targetSets: BOSS_GROUP_SETS, targetReps: 'failure', repRange: 'failure', restSeconds: 90, sets, notes: [], boss: true }],
       bossFight: { key: qKey, done: false }, bossOffered: true,
     } : prev));
     setBossAsk(0);
-    openBlock(blocks.length);
   };
   const skipBoss = () => {
     setBossAsk(0);
@@ -1836,9 +1834,11 @@ export default function FocusWorkout({
         <div className="flex gap-1 mt-3">
           {blocks.map((b, i) => {
             const p = blockProgress(exercises, b);
+            const bossTab = exercises[b.indices[0]]?.boss;
             return (
-              <button key={i} onClick={() => openBlock(i)} aria-label={`Block ${i + 1}`} className="flex-1 h-1 rounded-[2px] bg-bg-3 overflow-hidden">
-                <div className="h-full" style={{ width: `${Math.max(p * 100, i === ci ? 8 : 0)}%`, background: p === 1 ? 'var(--color-success)' : 'var(--color-accent)', transition: 'width .4s cubic-bezier(.2,1.4,.4,1)' }} />
+              <button key={i} onClick={() => openBlock(i)} aria-label={bossTab ? 'Weekly boss' : `Block ${i + 1}`} className="flex-1 h-1 rounded-[2px] bg-bg-3 overflow-hidden"
+                style={bossTab ? { background: 'repeating-linear-gradient(90deg, #fbbf2455 0 3px, transparent 3px 6px)' } : undefined}>
+                <div className="h-full" style={{ width: `${Math.max(p * 100, i === ci ? 8 : 0)}%`, background: bossTab ? 'repeating-linear-gradient(90deg, #fbbf24 0 3px, transparent 3px 6px)' : p === 1 ? 'var(--color-success)' : 'var(--color-accent)', transition: 'width .4s cubic-bezier(.2,1.4,.4,1)' }} />
               </button>
             );
           })}
