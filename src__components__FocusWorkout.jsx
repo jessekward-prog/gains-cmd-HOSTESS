@@ -1136,7 +1136,7 @@ export default function FocusWorkout({
     const beatNow = (wBoss?.fights?.length || 0) + 1 >= BOSS_GROUPS;
     updProf((p) => recordBossFight(p, bossWk, workout.bossFight.key)).catch(() => {});
     updateWorkout((prev) => (prev ? { ...prev, bossFight: { ...prev.bossFight, done: true } } : prev));
-    if (beatNow) setToast({ text: `Weekly boss defeated · +1 card pack`, at: Date.now() });
+    if (beatNow) setToast({ text: `Weekly boss defeated · claim your loot on the home screen`, at: Date.now() });
   }, [bossBlockDone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Random events: planned once per quest and stored on the workout, so a reload

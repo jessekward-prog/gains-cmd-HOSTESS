@@ -444,11 +444,11 @@ function QuestLoot({ exercises, questKey, saved, onDone, onClose }) {
       <div style={{ font: `500 11px ${MONO}`, letterSpacing: '.16em', color: '#ff2222' }}>QUEST CLEAR</div>
       <div className="mt-2" style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1 }}>+{xpNow.toLocaleString()} XP</div>
       <div className="mt-2 text-text-secondary" style={{ font: `400 12px ${MONO}` }}>
-        {up ? `LV ${start.prof.lvl} → LV ${after.lvl} · ${lvTitle(after.lvl)}` : `LV ${after.lvl} · ${after.xp} / 1000`} · {start.session.crits} crit{start.session.crits === 1 ? '' : 's'} · +{1 + (start.session.packs || 0) + (bossWon ? 1 : 0)} card pack{(start.session.packs || bossWon) ? 's' : ''}
+        {up ? `LV ${start.prof.lvl} → LV ${after.lvl} · ${lvTitle(after.lvl)}` : `LV ${after.lvl} · ${after.xp} / 1000`} · {start.session.crits} crit{start.session.crits === 1 ? '' : 's'} · +{1 + (start.session.packs || 0)} card pack{start.session.packs ? 's' : ''}
       </div>
       {bossWon && (
         <div className="mt-3 px-3 py-1.5 rounded-[10px]" style={{ font: `600 11px ${MONO}`, letterSpacing: '.14em', color: '#050505', background: 'var(--color-success)' }}>
-          WEEKLY BOSS DEFEATED · {prof.boss?.name}
+          WEEKLY BOSS DEFEATED · {prof.boss?.name} · CLAIM YOUR LOOT ON THE HOME SCREEN
         </div>
       )}
       <div className="mt-8 flex flex-col items-center gap-3" style={{ minHeight: 230 }}>

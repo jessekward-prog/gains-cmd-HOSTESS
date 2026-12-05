@@ -560,13 +560,13 @@ export function bossOfferable(boss, wk, now = Date.now()) {
   const next = bossNextAt(boss);
   return next !== null && now >= next;
 }
-/** Record a won fight — once per workout `key`. The last fight beats the boss: +1 pack. */
+/** Record a won fight — once per workout `key`. The last fight beats the boss and leaves its loot (`bossLoot`) to claim. */
 export function recordBossFight(prof, wk, key, at = new Date().toISOString()) {
   const b = prof.boss;
   if (!b || b.week !== wk || fightsOf(b).some((x) => x.key === key) || fightsOf(b).length >= BOSS_GROUPS) return prof;
   const fights = [...fightsOf(b), { key, at }];
   const beaten = fights.length >= BOSS_GROUPS;
-  return { ...prof, boss: { ...b, fights }, ...(beaten ? { bossBeat: wk, packs: (prof.packs || 0) + 1 } : {}) };
+  return { ...prof, boss: { ...b, fights }, ...(beaten ? { bossBeat: wk, bossLoot: wk } : {}) }; // the pack is claimed from the boss on the home screen
 }
 
 // ── Rep tracker opt-in ────────────────────────────────────────────

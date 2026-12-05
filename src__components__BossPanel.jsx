@@ -6,6 +6,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useFrame } from './QuestHeroCard';
 import { placeLayers } from './QuestScene';
 import Ticker from './Ticker';
+import QuestVault from './QuestVault';
 import { ASSET, BOSS_GROUPS, BOSS_GROUP_SETS, BOSS_SPRITES, BOSS_WORDS, bossSprite } from '../lib/quest';
 
 const MONO = 'var(--font-mono)';
@@ -89,7 +90,8 @@ const cachedBossArt = (key, act, accentStr) => {
 // (beaten, it dies again). `skin` colours the lair behind it like the stage.
 export default function BossPanel({ skin }) {
   const { boss, nextAt, beaten } = useWeeklyBoss();
-  const { prof } = useQuest();
+  const { prof, updProf } = useQuest();
+  const [packOpen, setPackOpen] = useState(false);
   const haptics = useHaptics();
   // Not paused under the decode wave: the boss is skipped by it, so it would
   // stand frozen in plain sight and then lurch into motion when the wave ends.
@@ -138,6 +140,9 @@ export default function BossPanel({ skin }) {
   if (!boss) return null;
   const spr = BOSS_SPRITES[key], [fx, fy, z] = FACE[key];
   const left = beaten ? 0 : Math.max(0, BOSS_GROUPS - boss.fights.length);
+  const won = BOSS_GROUPS - left;
+  const loot = beaten && prof.bossLoot === boss.week;
+  const claim = () => { updProf((p) => ({ ...p, packs: (p.packs || 0) + 1, bossLoot: null })).then(() => setPackOpen(true)).catch(() => {}); };
   const wait = nextAt && nextAt > Date.now() ? Math.ceil((nextAt - Date.now()) / 3600e3) : 0;
   const since = frame - tapAt; // frames of 100 ms
   const acting = act && art[act] && since >= 0 && since < spr.n[act] * ACT + 2;
@@ -152,10 +157,10 @@ export default function BossPanel({ skin }) {
   const hud = skin || {}, hp = left / BOSS_GROUPS, hpCol = !hud.hp || hud.hp === 'classic' ? full : hud.hp;
   const words = BOSS_WORDS[boss.region];
   const cry = boss.cry || `It has come for your ${words}.`;
-  const info = beaten ? 'Beaten this week · +1 card pack claimed · A new boss rises on Monday'
+  const info = beaten ? (loot ? 'Beaten · tap to claim your loot' : 'Beaten this week · loot claimed · A new boss rises on Monday')
     : `“${cry}” · ${words}: ${boss.exercise}, ${BOSS_GROUP_SETS} set to failure · ${wait ? `back in ${wait} h` : 'fight it at the start of your next workout'} · win ${BOSS_GROUPS} fights for a card pack`;
-  return (
-    <button onClick={() => { setTapAt(frame); haptics.success(); }} aria-label={`Weekly boss: ${boss.name}. ${beaten ? 'Defeated.' : `${left} of ${BOSS_GROUPS} HP left.`} ${info}`}
+  return (<>
+    <button onClick={() => { setTapAt(frame); haptics.success(); if (loot) claim(); }} aria-label={`Weekly boss: ${boss.name}. ${beaten ? 'Defeated.' : `${left} of ${BOSS_GROUPS} HP left.`} ${info}`}
       className="relative flex items-center w-full text-left overflow-hidden rounded-[22px] bg-bg-1" style={{ height: BOSS_H, transform: shake ? `translateX(${shake}px)` : undefined }}>
       <span data-ascii="skip" className="absolute inset-0 block" aria-hidden="true" style={{ opacity: beaten ? 0.5 : 1 }}>
         <span className="absolute inset-0" style={{ opacity: 0.4, maskImage: 'linear-gradient(90deg, transparent 38%, #000 80%)', WebkitMaskImage: 'linear-gradient(90deg, transparent 38%, #000 80%)' }}>
@@ -196,7 +201,7 @@ export default function BossPanel({ skin }) {
                   <span className="block h-full" style={{ width: `${hp * 100}%`, background: hud.hatch ? `repeating-linear-gradient(45deg, ${hpCol} 0 2px, transparent 2px 4px)` : hpCol, transition: 'width .5s cubic-bezier(.2,1,.3,1)' }} />
                 </span>
               )}
-              <span className="text-text-secondary" style={{ fontSize: 11 }}>{left} / {BOSS_GROUPS}</span>
+              <span className="text-text-secondary" style={{ fontSize: 11 }}>{won} / {BOSS_GROUPS}</span>
             </span>
           </span>
         )}
@@ -204,5 +209,6 @@ export default function BossPanel({ skin }) {
       {beaten && <span className="absolute" aria-hidden="true" style={{ right: 26, top: 36, padding: '2px 10px', border: `2px solid ${line}`, color: line, font: `700 17px ${MONO}`, letterSpacing: '.1em', transform: 'rotate(-8deg)', background: 'var(--color-bg-1)' }}>SLAIN</span>}
       <span className="absolute inset-0 rounded-[22px] pointer-events-none" style={{ boxShadow: `inset 0 0 0 1.5px ${line}` }} />
     </button>
-  );
+    {packOpen && <QuestVault autoOpen onClose={() => setPackOpen(false)} />}
+  </>);
 }
