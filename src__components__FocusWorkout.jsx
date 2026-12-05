@@ -1837,7 +1837,7 @@ export default function FocusWorkout({
               : qPhase === 'victory' && !resting && qWin ? { left: (qWin.at + 3800 - Date.now()) / 1000, total: 3.8, label: 'ONWARD' } : null}
             timer={timer} onSkip={introOn ? () => setIntroOff(true) : qPhase === 'victory' ? skipVictory : skipRest}
             onClaim={qClear ? onQuestClear : null}
-            pick={qPhase === 'walk' && !qClear && !introOn && resting && !blockStarted ? (() => { const p = blocks.map((b, i) => i).filter((i) => !blockDone(exercises, blocks[i]) && !blocks[i].indices.some((x) => exercises[x].sets.some((st) => st.completed))); return p.length > 1 ? p : null; })() : null}
+            pick={qPhase === 'walk' && !qClear && !introOn && resting && !blockStarted ? (() => { const p = exercises[block.indices[0]]?.boss ? [] : blocks.map((b, i) => i).filter((i) => !exercises[blocks[i].indices[0]]?.boss && !blockDone(exercises, blocks[i]) && !blocks[i].indices.some((x) => exercises[x].sets.some((st) => st.completed))); return p.length > 1 ? p : null; })() : null}
             onPick={openBlock} />
   ) : null;
 
