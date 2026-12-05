@@ -10,7 +10,6 @@ import { isMarker } from '../lib/history';
 import BodyMap from '../components/BodyMap';
 import useCatalog from '../hooks/useCatalog';
 import { muscleSets, resolve, REGION_LABEL } from '../lib/catalog';
-import ExportForAI from '../components/ExportForAI';
 
 const MONO = 'var(--font-mono)';
 
@@ -92,8 +91,6 @@ export default function HistoryPage() {
       <p className="mx-1 text-text-tertiary" style={{ font: `400 12px ${MONO}` }}>{totalWorkouts} workout{totalWorkouts !== 1 ? 's' : ''} logged</p>
 
       <WeekHeat />
-
-      <ExportForAI className="mt-4" />
 
       <div className="mt-4 bg-bg-1 rounded-[26px] p-4">
         <Calendar workoutDates={workoutDates} selectedDate={selectedDate} onSelectDate={setSelectedDate} />

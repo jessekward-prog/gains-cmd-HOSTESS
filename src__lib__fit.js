@@ -135,7 +135,7 @@ function readDeskPref() {
 // turned sideways is wider than DESK_W but has no fine pointer, so it stays the
 // phone layout.
 export const INSTALLED = typeof window !== 'undefined' && (
-  window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches || window.navigator.standalone === true);
+  window.matchMedia?.('(display-mode: standalone), (display-mode: fullscreen)').matches || window.navigator.standalone === true || !!window.Capacitor?.isNativePlatform?.());
 if (INSTALLED) window.screen?.orientation?.lock?.('portrait').catch(() => {});
 
 const deskMql = typeof window !== 'undefined' && window.matchMedia

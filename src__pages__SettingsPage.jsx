@@ -121,7 +121,7 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Quest">
-          <Collapse label="QUEST" summary="Look · reskin · scene · animations">
+          <Collapse label="LOOK" summary="Skins · scene · animations">
             <p className="mb-1 text-[13px] text-text-secondary" style={{ lineHeight: 1.5 }}>Pick Quest instead of Workout on the home screen to play a session as a pixel monster battler.</p>
             <QuestSettings />
           </Collapse>

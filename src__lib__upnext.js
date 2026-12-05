@@ -16,7 +16,7 @@ export function upNextOf(programs, sessions) {
   for (let k = 0; k < ws.length && ws[index]?.variationOf; k++) index = (index + 1) % ws.length;
   const workout = ws[index];
   const line = last && workout
-    ? `${last.workout_name} was ${daysAgo(last.date)}. ${workout.name} is up next.`
+    ? `Last: ${last.workout_name}, ${daysAgo(last.date)}. Next: ${workout.name}.`
     : workout ? `${workout.name} is first up.` : 'Add a workout to this program to start.';
   return { program, workout, index, line };
 }

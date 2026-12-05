@@ -1210,8 +1210,8 @@ export default function ProgramsPage({ onNavigate }) {
 
 
         <div className="grid grid-cols-2 gap-2 mt-3">
-          {[['+ Create', () => setShowCreate(true)], ['Templates', () => setShowTemplates(true)], ['Wizard', () => setShowWizard(true)], ['Import', () => setShowImportModal(true)]].map(([label, fn]) => (
-            <button key={label} onClick={fn} className="h-[46px] rounded-2xl bg-bg-1 text-text-primary font-semibold text-[13px] active:scale-[.97] transition-transform">{label}</button>
+          {[['+ Create', 'Build it yourself', () => setShowCreate(true)], ['Templates', 'Start from a plan', () => setShowTemplates(true)], ['Wizard', 'Answer a few questions', () => setShowWizard(true)], ['Import', 'Paste a share code', () => setShowImportModal(true)]].map(([label, hint, fn]) => (
+            <button key={label} onClick={fn} className="h-[58px] rounded-2xl bg-bg-1 text-text-primary font-semibold text-[13px] active:scale-[.97] transition-transform">{label}<span className="block text-text-tertiary font-normal" style={{ font: `400 10px ${MONO}`, marginTop: 2 }}>{hint}</span></button>
           ))}
         </div>
 

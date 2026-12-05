@@ -108,7 +108,7 @@ export default function AggressionPage() {
 
   return (
     <motion.div variants={pageVariants} initial="initial" animate="animate" exit="exit" className="pb-4">
-      <div className="px-4 pt-4 pb-2">
+      <div className="px-5 pt-4 pb-2">
         <h1 className="font-display font-bold text-xl text-text-primary">Training Settings</h1>
         <p className="text-xs text-text-secondary mt-0.5">Configure how aggressively you progress</p>
         {!INSTALLED && <button type="button" onClick={() => toggleDeskLayout(true)} className="inline-block mt-2 text-xs text-accent font-mono">Fine-tune Auto weight rules in desktop layout ›</button>}
@@ -125,9 +125,11 @@ export default function AggressionPage() {
               </span>
               <span className="block text-[10px] text-text-muted mt-1">Every lifting set goes to failure. Each set's weight moves by itself from the reps it hit last time.</span>
             </span>
-            <input type="checkbox" checked={aggression.autoFailure}
+            <input type="checkbox" role="switch" checked={aggression.autoFailure}
               onChange={(e) => setAggression((a) => ({ ...a, autoFailure: e.target.checked }))}
-              className="mt-0.5 w-5 h-5 shrink-0" style={{ accentColor: 'var(--color-accent)' }} />
+              className="mt-0.5 shrink-0 appearance-none rounded-full relative transition-colors"
+              style={{ width: 44, height: 26, background: aggression.autoFailure ? 'var(--color-accent)' : 'var(--color-bg-4)',
+                backgroundImage: 'radial-gradient(circle 10px at ' + (aggression.autoFailure ? '31px' : '13px') + ' 13px, #fff 98%, transparent 100%)' }} />
           </label>
         </motion.section>
 

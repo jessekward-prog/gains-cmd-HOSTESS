@@ -258,7 +258,7 @@ Each week the boss is the muscle group you've trained **least** in the last 14 d
   C('app', 'notes', 'Where do the coach notes come from?', `
 After each workout the app compares it with your last session of the same workout: volume, new personal bests, unlogged sets, reps dropping across sets, and muscles left too long. Nothing is sent to an AI; it's worked out from your log in a few milliseconds. Notes you wrote mid-set are quoted back.`),
   C('app', 'export', 'Can I ask an AI about my training?', `
-Yes, outside the app. Use **Ask an outside AI** at the top of this page or on History: **Copy** or **Share / save file** gives you your whole log with notes on how to read it. Paste it into ChatGPT, Claude or Gemini and ask anything.`),
+Yes, outside the app. Use **Ask an outside AI** at the top of this page: **Copy** or **Share / save file** gives you your whole log with notes on how to read it. Paste it into ChatGPT, Claude or Gemini and ask anything.`),
   C('app', 'supersetapp', 'How do supersets work in the app?', `
 Link two exercises as a superset in the program (or the desktop planner). In the workout they share one card: do a set of each, and the rest timer starts after the round, not after each exercise.`),
   C('app', 'desk', 'Is there a desktop version?', `
