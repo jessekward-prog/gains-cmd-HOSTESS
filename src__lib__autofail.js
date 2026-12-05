@@ -170,7 +170,7 @@ export function replay(history, name, agg, rulesOverride) {
 }
 
 /** Total counted reps per past session of `name`, oldest → newest (last `n`). For the rest-screen trend line. */
-export function repTrend(history, name, n = 8) {
+export function repTrend(history, name, n = 5) {
   const out = [];
   for (const h of sessionsOf(history)) {
     let exs = h.exercises;

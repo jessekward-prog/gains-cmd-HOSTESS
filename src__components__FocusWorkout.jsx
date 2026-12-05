@@ -395,10 +395,10 @@ const loadLabel = (e) => {
 function RepTrend({ pts }) {
   const W = 300, H = 56, P = 6, lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(1, hi - lo);
   const xy = pts.map((v, i) => [P + (i * (W - 2 * P)) / (pts.length - 1), H - P - ((v - lo) / span) * (H - 2 * P)]);
-  const [lx, ly] = xy[xy.length - 1];
+  const [lx, ly] = xy[xy.length - 1], d = pts[pts.length - 1] - pts[pts.length - 2];
   return (
     <div className="flex-1 min-w-0" aria-label={`Reps per session: ${pts.join(', ')}`}>
-      <div className="flex justify-between text-text-tertiary" style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em' }}><span>REPS · LAST {pts.length} SESSIONS</span><span>{pts[pts.length - 1]}</span></div>
+      <div className="flex justify-between text-text-tertiary" style={{ font: `500 9px ${MONO}`, letterSpacing: '.14em' }}><span>REPS · LAST {pts.length}</span><span style={{ color: d > 0 ? 'var(--g-ok)' : 'var(--color-text-primary)' }}>{d > 0 ? `▲ +${d}` : d < 0 ? `▼ ${d} · PUSH` : '= SAME · PUSH'}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H, display: 'block' }} preserveAspectRatio="none">
         <polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--color-text-primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         <circle cx={lx} cy={ly} r="3.5" fill="var(--color-text-primary)" />
